@@ -56,9 +56,18 @@ def classify_document(state: ProcessState) -> ProcessState:
                     elif "delivery order" in text:
                         doc_type = "Delivery Order"
                     else:
-                        doc_type = "Unknown Document"
+                        doc_type = None
                 except Exception:
-                    doc_type = "Unknown Document"
+                    doc_type = None
+
+            # --- Step 3: Fallback — trust the workflow state for the main document ---
+            if not doc_type:
+                if "unsplit_" in filename or "batch_split_0" in filename:
+                    if state.get("gate_pass_no") and state.get("gate_pass_no") != "UNKNOWN":
+                        doc_type = "Gate Pass"
+
+            if not doc_type:
+                doc_type = "Unknown Document"
 
             classified_documents.append({"type": doc_type, "path": file_path})
 

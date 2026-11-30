@@ -11,3 +11,9 @@ debug_*.txt
 *.processed
 temp_*.png
 scratch/
+
+# Contains a live API key - never commit
+Shared_API_Key.md
+
+# Driver POD uploads (driver photos + secret driver link key)
+data/driver_pod_documents/

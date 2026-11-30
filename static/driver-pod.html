@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#1d4ed8">
+    <title>EFL Driver POD Upload</title>
+    <link rel="icon" type="image/jpeg" href="logo.jpg">
+    <!--
+        Compatibility notes: this page is opened on drivers' phones, often old Android
+        phones, UC / Opera / Samsung browsers and the WhatsApp / Facebook in-app browsers.
+        So: plain ES5 JavaScript only (no arrow functions, async, fetch, Promise,
+        template strings), literal CSS colours (no var()), and a fallback for every
+        newer CSS feature.
+    -->
+    <style>
+        * { -webkit-box-sizing: border-box; box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; }
+        body { background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+               font-size: 16px; line-height: 1.45; -webkit-tap-highlight-color: transparent; min-height: 100vh;
+               -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        .wrap { max-width: 520px; margin: 0 auto; padding: 16px 16px 24px; }
+        @supports (padding: max(0px)) {
+            .wrap { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+        }
+        header { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; padding: 6px 2px 16px; }
+        header img { width: 44px; height: 44px; margin-right: 12px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid #e2e8f0; padding: 3px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+        header b { display: block; font-size: 1.05rem; }
+        header span { font-size: .82rem; color: #64748b; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 18px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+        h1 { font-size: 1.3rem; margin: 0 0 4px; }
+        .lead { color: #64748b; margin: 0 0 16px; font-size: .92rem; }
+
+        /* The big buttons are <label>s tied to the file inputs: tapping a label opens
+           the picker natively, which works on browsers that block input.click(). */
+        .big-btn { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+                   width: 100%; min-height: 76px; padding: 14px 18px; margin: 0 0 12px; border-radius: 16px;
+                   border: 2px solid #2563eb; background: #2563eb; color: #fff; font-size: 1.1rem; font-weight: 700;
+                   cursor: pointer; text-align: left; font-family: inherit; -webkit-user-select: none; user-select: none; }
+        .big-btn:last-of-type { margin-bottom: 0; }
+        .big-btn.alt { background: #eff6ff; color: #1d4ed8; }
+        .big-btn:active { -webkit-transform: scale(.985); transform: scale(.985); }
+        .big-btn .ico { font-size: 1.9rem; line-height: 1; margin-right: 14px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+        .big-btn small { display: block; font-size: .8rem; font-weight: 500; opacity: .85; }
+        /* Visually hidden but still "rendered" (display:none inputs break pickers on some browsers) */
+        .file-in { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+
+        .pages-head { overflow: hidden; margin-bottom: 10px; }
+        .pages-head b { float: left; font-size: 1rem; }
+        .pages-head span { float: right; font-size: .82rem; color: #64748b; padding-top: 2px; }
+        .thumbs { overflow: hidden; margin: 0 -5px; }
+        .thumbs:after { content: ''; display: table; clear: both; }
+        .thumb-cell { float: left; width: 33.333%; padding: 0 5px 10px; }
+        /* 3:4 box via padding (works where aspect-ratio isn't supported) */
+        .thumb { position: relative; height: 0; padding-top: 133.33%; border-radius: 12px; overflow: hidden; background: #e2e8f0; border: 1px solid #e2e8f0; }
+        .thumb img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+        .thumb .pdf { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 30% 6px 6px;
+                      font-size: .72rem; color: #475569; text-align: center; word-wrap: break-word; word-break: break-all; background: #fff1f2; }
+        .thumb .pdf b { display: block; font-size: 1.8rem; color: #e11d48; }
+        .thumb .num { position: absolute; left: 6px; bottom: 6px; background: #0f172a; background: rgba(15,23,42,.75); color: #fff; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+        .thumb .rm { position: absolute; top: 5px; right: 5px; width: 30px; height: 30px; padding: 0; border-radius: 999px; border: 0; background: #e11d48; background: rgba(225,29,72,.92);
+                     color: #fff; font-size: 1rem; font-weight: 700; line-height: 30px; cursor: pointer; -webkit-appearance: none; }
+        .empty { text-align: center; color: #64748b; font-size: .9rem; padding: 14px 6px; border: 2px dashed #e2e8f0; border-radius: 12px; }
+        .submit { width: 100%; height: 58px; margin: 0; border: 0; border-radius: 14px; background: #059669; color: #fff;
+                  font-size: 1.1rem; font-weight: 700; font-family: inherit; cursor: pointer; -webkit-appearance: none; }
+        .submit[disabled] { background: #94a3b8; cursor: not-allowed; }
+        .msg { margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-size: .92rem; }
+        .msg.err { background: #fee2e2; color: #991b1b; }
+        .msg.warn { background: #fef3c7; color: #92400e; }
+        .progress { margin-top: 14px; }
+        .bar { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+        .bar i { display: block; height: 100%; width: 0; background: #2563eb; -webkit-transition: width .2s; transition: width .2s; }
+        .progress p { margin: 6px 0 0; font-size: .85rem; color: #64748b; text-align: center; }
+        .done { text-align: center; padding: 28px 18px; }
+        .done .tick { width: 84px; height: 84px; line-height: 84px; margin: 0 auto 14px; border-radius: 999px; background: #d1fae5; color: #059669;
+                      font-size: 2.8rem; font-weight: 700; text-align: center; }
+        .done h1 { font-size: 1.35rem; color: #059669; }
+        .done .thanks { font-size: 1.15rem; font-weight: 600; margin: 4px 0 18px; }
+        .facts { text-align: left; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px 14px; margin-bottom: 18px; }
+        .facts div { overflow: hidden; padding: 9px 0; border-bottom: 1px solid #e2e8f0; font-size: .92rem; }
+        .facts div:last-child { border-bottom: 0; }
+        .facts span { float: left; color: #64748b; }
+        .facts b { float: right; font-family: ui-monospace, Menlo, Consolas, monospace; text-align: right; }
+        .again { width: 100%; height: 54px; border-radius: 14px; border: 2px solid #2563eb; background: #fff; color: #1d4ed8;
+                 font-size: 1.02rem; font-weight: 700; font-family: inherit; cursor: pointer; -webkit-appearance: none; }
+        .hidden { display: none !important; }
+        .foot { text-align: center; color: #64748b; font-size: .75rem; margin-top: 8px; }
+        .bad { text-align: center; padding: 30px 18px; }
+        .bad .x { font-size: 2.6rem; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <img src="logo.jpg" alt="">
+        <div><b>EFL Global — Driver POD</b><span>Proof of Delivery upload</span></div>
+    </header>
+
+    <!-- Checking the link -->
+    <div class="card" id="screen-loading"><p class="lead" style="margin:0">Loading…</p></div>
+
+    <!-- Invalid link / unsupported browser -->
+    <div class="card bad hidden" id="screen-bad">
+        <div class="x">⚠️</div>
+        <h1 id="bad-title">Link not valid</h1>
+        <p class="lead" id="bad-msg">This upload link is not valid. Please ask the EFL office for the current driver link.</p>
+    </div>
+
+    <noscript>
+        <div class="card bad">
+            <div class="x">⚠️</div>
+            <h1>Please turn on JavaScript</h1>
+            <p class="lead">This page needs JavaScript. Please open the link in Chrome or Safari.</p>
+        </div>
+    </noscript>
+
+    <!-- Upload form -->
+    <div id="screen-form" class="hidden">
+        <div class="card">
+            <h1>Send your POD documents</h1>
+            <p class="lead">Take a clear photo of every page of the signed delivery note, or upload the files from your phone.</p>
+            <label class="big-btn" for="in-capture" id="btn-capture">
+                <span class="ico">📷</span><span>Capture Photos<small>Open the camera — one photo per page</small></span>
+            </label>
+            <label class="big-btn alt" for="in-upload" id="btn-upload">
+                <span class="ico">📁</span><span>Upload Photos / Documents<small>Choose photos or PDF files</small></span>
+            </label>
+            <input type="file" id="in-capture" class="file-in" accept="image/*" capture="environment">
+            <input type="file" id="in-upload" class="file-in" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png" multiple>
+        </div>
+
+        <div class="card">
+            <div class="pages-head"><b>Pages</b><span id="page-count">0 added</span></div>
+            <div id="thumbs" class="thumbs"></div>
+            <div id="thumbs-empty" class="empty">No pages yet. Use the buttons above.</div>
+        </div>
+
+        <form class="card" id="form" novalidate onsubmit="return false;">
+            <button type="submit" class="submit" id="btn-submit" disabled>Submit POD</button>
+            <div class="progress hidden" id="progress"><div class="bar"><i id="bar"></i></div><p id="progress-text">Uploading…</p></div>
+            <div class="msg err hidden" id="msg"></div>
+        </form>
+    </div>
+
+    <!-- Success -->
+    <div class="card done hidden" id="screen-done">
+        <div class="tick">✓</div>
+        <h1>POD documents successfully uploaded.</h1>
+        <p class="thanks">Thank you!</p>
+        <div class="facts">
+            <div><span>Reference No</span><b id="d-ref">—</b></div>
+            <div><span>Pages sent</span><b id="d-pages">—</b></div>
+            <div><span>Time</span><b id="d-time">—</b></div>
+        </div>
+        <button type="button" class="again" id="btn-again">Upload another POD</button>
+    </div>
+
+    <p class="foot">EFL Global Logistics Park (Pvt) Limited</p>
+</div>
+
+<script>
+/* Plain ES5 on purpose - see the note in <head>. */
+(function () {
+    'use strict';
+
+    var API = '/api/v1';
+    var SCREENS = ['screen-loading', 'screen-bad', 'screen-form', 'screen-done'];
+    var limits = { max_files: 20, max_file_mb: 15 };
+    var pages = [];          // { blob, name, isPdf, url }
+    var busy = false;
+    var started = false;
+
+    function $(id) { return document.getElementById(id); }
+
+    // ---- small helpers (no classList / Array.from / URLSearchParams needed)
+    function hasClass(el, c) { return (' ' + el.className + ' ').indexOf(' ' + c + ' ') > -1; }
+    function addClass(el, c) { if (!hasClass(el, c)) el.className = (el.className + ' ' + c).replace(/^\s+/, ''); }
+    function removeClass(el, c) { el.className = (' ' + el.className + ' ').replace(' ' + c + ' ', ' ').replace(/^\s+|\s+$/g, ''); }
+    function toggleClass(el, c, on) { if (on) addClass(el, c); else removeClass(el, c); }
+    function setText(el, t) { if ('textContent' in el) el.textContent = t; else el.innerText = t; }
+
+    function getParam(name) {
+        var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(window.location.search || '');
+        if (!m) return '';
+        try { return decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { return m[1]; }
+    }
+    var KEY = getParam('k');
+
+    var URLAPI = window.URL || window.webkitURL || null;
+    function objectUrl(blob) { try { return URLAPI && URLAPI.createObjectURL ? URLAPI.createObjectURL(blob) : null; } catch (e) { return null; } }
+    function revokeUrl(u) { try { if (u && URLAPI && URLAPI.revokeObjectURL) URLAPI.revokeObjectURL(u); } catch (e) { /* ignore */ } }
+
+    function parseJson(text) { try { return JSON.parse(text); } catch (e) { return null; } }
+
+    function show(id) {
+        for (var i = 0; i < SCREENS.length; i++) toggleClass($(SCREENS[i]), 'hidden', SCREENS[i] !== id);
+        try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    }
+    function showBad(title, text) {
+        setText($('bad-title'), title || 'Link not valid');
+        if (text) setText($('bad-msg'), text);
+        show('screen-bad');
+    }
+    function showMsg(text, kind) { var m = $('msg'); setText(m, text); m.className = 'msg ' + (kind || 'err'); }
+    function hideMsg() { $('msg').className = 'msg err hidden'; }
+
+    var OPEN_IN_BROWSER = 'Please open this link in Chrome or Safari. ' +
+        '(In WhatsApp / Facebook tap the ⋮ or … menu and choose "Open in browser".)';
+
+    // If anything throws before the page is ready, don't stay on "Loading…" forever
+    // (only for errors from this page - in-app browsers inject scripts of their own)
+    var pageUrl = String(window.location.href).split('#')[0];
+    window.onerror = function (message, source) {
+        if (!started && (!source || source === pageUrl)) showBad('This browser is not supported', OPEN_IN_BROWSER);
+        return false;
+    };
+
+    // Features we can't work without
+    if (!window.XMLHttpRequest || !window.FormData || !window.Blob) {
+        showBad('This browser is not supported', OPEN_IN_BROWSER);
+        return;
+    }
+    var fileProbe = document.createElement('input');
+    fileProbe.type = 'file';
+    if (fileProbe.type !== 'file' || fileProbe.disabled) {
+        showBad('This browser cannot upload files', OPEN_IN_BROWSER);
+        return;
+    }
+
+    // ---- check the link
+    (function checkLink() {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', API + '/driver/check?k=' + encodeURIComponent(KEY) + '&_=' + new Date().getTime(), true);
+        xhr.timeout = 30000;
+        var finished = false;
+        function noNet() {
+            if (finished) return; finished = true;
+            showBad('No connection', 'No connection. Please check your internet and open the link again.');
+        }
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4 || finished) return;
+            if (xhr.status === 0) return noNet();
+            finished = true;
+            var d = parseJson(xhr.responseText);
+            if (xhr.status < 200 || xhr.status >= 300 || !d) {
+                showBad('Link not valid', (d && d.detail) || null);
+                return;
+            }
+            if (d.max_files) limits.max_files = d.max_files;
+            if (d.max_file_mb) limits.max_file_mb = d.max_file_mb;
+            started = true;
+            show('screen-form');
+        };
+        xhr.ontimeout = noNet;
+        xhr.onerror = noNet;
+        xhr.send(null);
+    })();
+
+    // ---- picking files (the buttons are <label for=...>, so no input.click() needed)
+    $('in-capture').onchange = function () { addFiles(this); };
+    $('in-upload').onchange = function () { addFiles(this); };
+
+    // Older browsers draw photos sideways onto a canvas (they ignore the EXIF rotation).
+    // On those, send the original photo instead - the server rotates it correctly.
+    var canvasKeepsRotation = (function () {
+        try {
+            var s = document.documentElement.style;
+            if (!('imageOrientation' in s)) return false;
+            return window.getComputedStyle(document.documentElement).imageOrientation === 'from-image';
+        } catch (e) { return false; }
+    })();
+
+    function canvasToBlob(c, cb) {
+        try {
+            if (c.toBlob) { c.toBlob(function (b) { cb(b || null); }, 'image/jpeg', 0.82); return; }
+            // Fallback: dataURL -> Blob
+            var data = c.toDataURL('image/jpeg', 0.82);
+            var parts = data.split(',');
+            if (parts[0].indexOf('image/jpeg') < 0) return cb(null);   // browser can't make JPEG
+            var bin = atob(parts[1]);
+            var arr = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            cb(new Blob([arr], { type: 'image/jpeg' }));
+        } catch (e) { cb(null); }
+    }
+
+    // Shrink phone photos before upload (faster on mobile data); keeps the original if anything fails
+    function compressImage(file, cb) {
+        var doneOnce = false;
+        function finish(b) { if (doneOnce) return; doneOnce = true; revokeUrl(url); cb(b); }
+        if (!canvasKeepsRotation) return cb(file);
+        var url = objectUrl(file);
+        if (!url) return cb(file);
+        var guard = setTimeout(function () { finish(file); }, 15000);   // never hang on a bad photo
+        var img = new Image();
+        img.onload = function () {
+            try {
+                var max = 2000;
+                var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+                if (!w || !h) throw new Error('size');
+                var s = Math.min(1, max / Math.max(w, h));
+                w = Math.round(w * s); h = Math.round(h * s);
+                var c = document.createElement('canvas');
+                c.width = w; c.height = h;
+                var ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                canvasToBlob(c, function (b) {
+                    clearTimeout(guard);
+                    finish(b && b.size > 0 && b.size < file.size ? b : file);
+                });
+            } catch (e) { clearTimeout(guard); finish(file); }
+        };
+        img.onerror = function () { clearTimeout(guard); finish(file); };
+        img.src = url;
+    }
+
+    function isPdfFile(f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''); }
+    function isImageFile(f) {
+        // Some Android browsers give camera photos an empty type - fall back to the extension
+        if (f.type && f.type.indexOf('image/') === 0) return true;
+        return !f.type && (!f.name || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name) || f.name.indexOf('.') < 0);
+    }
+
+    function addFiles(input) {
+        var list = [];
+        var fl = input.files || [];
+        for (var i = 0; i < fl.length; i++) list.push(fl[i]);
+        try { input.value = ''; } catch (e) { /* ignore */ }
+        if (!list.length) return;
+        hideMsg();
+        setPicking(true);
+
+        var idx = 0;
+        (function next() {
+            if (idx >= list.length) { setPicking(false); render(); return; }
+            var f = list[idx++];
+            if (pages.length >= limits.max_files) {
+                showMsg('You can send up to ' + limits.max_files + ' files at a time.', 'warn');
+                setPicking(false); render(); return;
+            }
+            var pdf = isPdfFile(f);
+            if (!pdf && !isImageFile(f)) { showMsg('"' + (f.name || 'file') + '" is not a photo or PDF.', 'warn'); return next(); }
+
+            var add = function (blob) {
+                if (blob.size > limits.max_file_mb * 1024 * 1024) {
+                    showMsg('"' + (f.name || 'photo') + '" is too large (max ' + limits.max_file_mb + ' MB).', 'warn');
+                } else {
+                    var base = (f.name || 'photo').replace(/\.[^.]+$/, '') || 'photo';
+                    var name = pdf ? (f.name || 'document.pdf')
+                                   : base + (blob === f ? ((f.name || '').match(/\.[^.]+$/) || ['.jpg'])[0] : '.jpg');
+                    pages.push({ blob: blob, name: name, isPdf: pdf, url: pdf ? null : objectUrl(blob) });
+                }
+                render();
+                setTimeout(next, 0);
+            };
+            if (pdf) add(f); else compressImage(f, add);
+        })();
+    }
+
+    function setPicking(on) {
+        busy = on;
+        setText($('btn-submit'), on ? 'Preparing photos…' : 'Submit POD');
+        render();
+    }
+
+    function render() {
+        var box = $('thumbs');
+        box.innerHTML = '';
+        for (var i = 0; i < pages.length; i++) box.appendChild(makeThumb(pages[i], i));
+        toggleClass($('thumbs-empty'), 'hidden', pages.length > 0);
+        setText($('page-count'), pages.length + ' added');
+        $('btn-submit').disabled = busy || pages.length === 0;
+    }
+
+    function makeThumb(p, i) {
+        var cell = document.createElement('div');
+        cell.className = 'thumb-cell';
+        var d = document.createElement('div');
+        d.className = 'thumb';
+        if (p.isPdf || !p.url) {
+            var pdf = document.createElement('div');
+            pdf.className = 'pdf';
+            var b = document.createElement('b');
+            setText(b, p.isPdf ? 'PDF' : 'IMG');
+            pdf.appendChild(b);
+            pdf.appendChild(document.createTextNode(p.name));
+            d.appendChild(pdf);
+        } else {
+            var im = document.createElement('img');
+            im.src = p.url; im.alt = 'Page ' + (i + 1);
+            d.appendChild(im);
+        }
+        var n = document.createElement('span'); n.className = 'num'; setText(n, String(i + 1)); d.appendChild(n);
+        var rm = document.createElement('button');
+        rm.type = 'button'; rm.className = 'rm'; setText(rm, '✕'); rm.setAttribute('aria-label', 'Remove page ' + (i + 1));
+        rm.onclick = function () {
+            if (busy) return;
+            revokeUrl(p.url);
+            pages.splice(i, 1);
+            render();
+        };
+        d.appendChild(rm);
+        cell.appendChild(d);
+        return cell;
+    }
+
+    // ---- submit
+    function submit() {
+        if (busy) return;
+        hideMsg();
+        if (!pages.length) return showMsg('Please add at least one photo or document.');
+
+        var fd = new FormData();
+        fd.append('k', KEY);
+        for (var i = 0; i < pages.length; i++) fd.append('files', pages[i].blob, pages[i].name);
+
+        busy = true; render();
+        setText($('btn-submit'), 'Uploading…');
+        removeClass($('progress'), 'hidden');
+        $('bar').style.width = '0%';
+        setText($('progress-text'), 'Uploading…');
+
+        var xhr = new XMLHttpRequest();
+        var finished = false;
+        xhr.open('POST', API + '/driver/pod-upload', true);
+        xhr.timeout = 300000;   // slow mobile data
+        if (xhr.upload) {
+            xhr.upload.onprogress = function (ev) {
+                if (!ev.lengthComputable) return;
+                var pct = Math.round(ev.loaded / ev.total * 100);
+                $('bar').style.width = pct + '%';
+                setText($('progress-text'), pct < 100 ? 'Uploading… ' + pct + '%' : 'Saving…');
+            };
+        }
+        function fail(text) {
+            if (finished) return; finished = true;
+            busy = false;
+            addClass($('progress'), 'hidden');
+            setText($('btn-submit'), 'Try again');
+            render();
+            showMsg(text);
+        }
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4 || finished) return;
+            if (xhr.status === 0) return fail('Upload failed. Please check your connection and try again.');
+            var d = parseJson(xhr.responseText);
+            if (xhr.status === 200 && d && d.ok) { finished = true; return done(d); }
+            fail((d && d.detail) || 'Upload failed. Please check your connection and try again.');
+        };
+        xhr.onerror = function () { fail('Upload failed. Please check your connection and try again.'); };
+        xhr.ontimeout = function () { fail('Upload is taking too long. Please check your connection and try again.'); };
+        xhr.send(fd);
+    }
+    $('form').onsubmit = function (e) { if (e && e.preventDefault) e.preventDefault(); submit(); return false; };
+
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function formatNow() {
+        var d = new Date();
+        var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+        return pad(d.getDate()) + ' ' + mon + ' ' + d.getFullYear() + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    function done(d) {
+        busy = false;
+        setText($('d-ref'), d.reference_no || '—');
+        setText($('d-pages'), String(d.pages != null ? d.pages : '—'));
+        setText($('d-time'), formatNow());
+        show('screen-done');
+    }
+
+    $('btn-again').onclick = function () {
+        for (var i = 0; i < pages.length; i++) revokeUrl(pages[i].url);
+        pages = [];
+        setText($('btn-submit'), 'Submit POD');
+        addClass($('progress'), 'hidden');
+        hideMsg();
+        render();
+        show('screen-form');
+    };
+})();
+</script>
+</body>
+</html>

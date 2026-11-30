@@ -1,6 +1,6 @@
 from typing import TypedDict, List, Dict, Any, Optional
 
-class ProcessState(TypedDict):
+class ProcessState(TypedDict, total=False):
     """
     Represents the state of a document processing workflow in LangGraph.
     """
@@ -8,21 +8,42 @@ class ProcessState(TypedDict):
     folder_path: str
     pdf_files: List[str]
 
-    # The original big PDF dropped by the scanner (e.g. "data/scanner_input/2026-08-17.pdf")
+    # The original big PDF dropped by the scanner
     source_pdf: Optional[str]
+    # Origin warehouse of the scan (set by the background job)
+    warehouse: Optional[str]
 
     # Temp split directory — cleaned up after Folder Engine copies files out
     split_docs_dir: Optional[str]
 
-    # Stage 2: Extraction
+    # Document Type Router (splitting stage): "GATEPASS" (normal set) | "POD" (delivery notes only)
+    doc_category: Optional[str]
+    # POD flow: the 4 delivery-note header fields + where the POD was saved
+    pod_payload: Optional[Dict[str, Any]]
+    pod_record: Optional[Dict[str, Any]]
+
+    # Layer 1: Gate Pass ID from the barcode ("barcode" | "qr" | "filename" | "ocr")
+    gate_pass_no: Optional[str]
+    gate_pass_source: Optional[str]
+    layer1_success: bool
+
+    # Layer 2: QR code details (when readable)
     qr_payload: Optional[Dict[str, Any]]
-    ocr_text: Optional[str]
-    ocr_container_no: Optional[str]
+    qr_status: Optional[str]          # "read" | "not readable"
+    layer2_success: bool
 
-    # Stage 3: Validation & Classification
+    # Layer 3: OCR extraction (always runs) — GRN / Delivery Note fields
+    ocr_payload: Optional[Dict[str, Any]]
+    layer3_success: bool
+
+    # Validation & Classification
     validation_status: str  # "PENDING", "VALID", "WARNING", "ERROR"
-    classified_documents: List[Dict[str, str]]  # e.g., [{"type": "GatePass", "path": "..."}, ...]
+    validation_notes: List[str]
+    warning_message: Optional[str]
+    classified_documents: List[Dict[str, str]]
 
-    # Stage 4: Storage
+    # Storage
     final_folder_path: Optional[str]
+    replaced: bool
+    history: List[Dict[str, Any]]
     error_message: Optional[str]

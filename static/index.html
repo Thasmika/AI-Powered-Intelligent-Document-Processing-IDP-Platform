@@ -3,2014 +3,541 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EFL Global IDP Dashboard</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
-
-        :root {
-            --bg-color: #0b0c10;
-            --surface-color: rgba(20, 25, 45, 0.6);
-            --primary-gradient: linear-gradient(135deg, #1d4ed8 0%, #4338ca 100%);
-            --primary-color: #3b82f6;
-            --text-color: #ffffff;
-            --text-muted: #94a3b8;
-            --border-color: rgba(255, 255, 255, 0.08);
-            --danger-color: #ef4444;
-            --success-color: #10b981;
-            --warning-color: #f59e0b;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            font-family: 'Outfit', system-ui, sans-serif;
-            background-color: var(--bg-color);
-            background-image: 
-                radial-gradient(circle at 10% 40%, rgba(30, 58, 138, 0.2), transparent 40%),
-                radial-gradient(circle at 90% 80%, rgba(88, 28, 135, 0.15), transparent 40%);
-            background-attachment: fixed;
-            color: var(--text-color);
-            line-height: 1.5;
-            display: flex;
-            height: 100vh;
-        }
-
-        /* Glassmorphism utility */
-        .glass {
-            background: var(--surface-color);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid var(--border-color);
-        }
-
-        /* Sidebar Navigation */
-        .sidebar {
-            width: 260px;
-            background: #0d121c;
-            border-right: 1px solid var(--border-color);
-            display: flex;
-            flex-direction: column;
-            z-index: 10;
-        }
-
-        .logo {
-            font-size: 1.5rem;
-            padding: 30px 24px;
-            margin-bottom: 10px;
-            color: #ffffff;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .nav-items {
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            width: 100%;
-            padding: 0 15px;
-        }
-
-        .nav-item {
-            width: 100%;
-            padding: 12px 16px;
-            border-radius: 8px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: flex-start;
-            gap: 15px;
-            font-size: 0.95rem;
-            color: var(--text-muted);
-            transition: all 0.2s ease;
-            font-weight: 500;
-        }
-
-        .nav-item:hover {
-            background-color: rgba(255, 255, 255, 0.05);
-            color: var(--text-color);
-        }
-
-        .nav-item.active {
-            background: #2563eb;
-            color: var(--text-color);
-            border-radius: 8px;
-            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
-        }
-
-        /* Main Content Area */
-        .main-content {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            position: relative;
-        }
-
-        .header {
-            padding: 25px 40px;
-            background: transparent;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
-        }
-
-        .header h1 {
-            font-size: 1.75rem;
-            font-weight: 600;
-            letter-spacing: -0.5px;
-        }
-
-        .content-area {
-            flex: 1;
-            padding: 30px 40px 100px 40px;
-            overflow-y: auto;
-        }
-
-        /* View Containers */
-        .view {
-            display: none;
-            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        .view.active {
-            display: block;
-        }
-
-        @keyframes slideUp {
-            from { opacity: 0; transform: translateY(15px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @keyframes pulse {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-        }
-
-        /* Cards */
-        .card {
-            background: var(--surface-color);
-            backdrop-filter: blur(12px);
-            border-radius: 16px;
-            border: 1px solid var(--border-color);
-            overflow: hidden;
-            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.3);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-        }
-        
-        .kpi-card {
-            padding: 24px;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-            overflow: hidden;
-            border-radius: 16px;
-            background: rgba(20, 25, 40, 0.7);
-        }
-        
-        .kpi-card:hover {
-            transform: translateY(-5px);
-        }
-        
-        .kpi-icon {
-            position: absolute;
-            right: 15px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 4rem;
-            opacity: 0.15;
-            filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));
-        }
-
-        .card-header {
-            padding: 20px 24px;
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        
-        .card-header h2 {
-            font-size: 1.1rem;
-            font-weight: 500;
-        }
-
-        /* Data Grid / Tables */
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        th, td {
-            padding: 16px 24px;
-            text-align: left;
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        th {
-            color: var(--text-muted);
-            font-weight: 500;
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            background: rgba(0,0,0,0.1);
-        }
-
-        tr:last-child td {
-            border-bottom: none;
-        }
-
-        tr:hover td {
-            background-color: rgba(255, 255, 255, 0.03);
-        }
-
-        .badge {
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            letter-spacing: 0.5px;
-            background: transparent;
-        }
-
-        .badge.valid { color: #10b981; border: 1px solid #10b981; }
-        .badge.warning { color: #f59e0b; border: 1px solid #f59e0b; }
-        .badge.error { color: #ef4444; border: 1px solid #ef4444; }
-        .badge.processing { color: #3b82f6; border: 1px solid #3b82f6; }
-
-        /* Actions */
-        .btn {
-            background: var(--primary-gradient);
-            color: var(--text-color);
-            border: none;
-            padding: 10px 20px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 0.875rem;
-            font-weight: 500;
-            transition: all 0.2s;
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
-            font-family: inherit;
-        }
-
-        .btn:hover {
-            box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
-            transform: translateY(-1px);
-        }
-        
-        .btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
-        }
-        
-        .btn-outline {
-            background: transparent;
-            border: 1px solid var(--primary-color);
-            color: var(--primary-color);
-            box-shadow: none;
-        }
-        
-        .btn-outline:hover {
-            background: rgba(59, 130, 246, 0.1);
-            box-shadow: none;
-        }
-
-        /* Search Bar */
-        .search-container {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 24px;
-        }
-
-        .search-input {
-            flex: 1;
-            padding: 12px 18px;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            background-color: rgba(0, 0, 0, 0.2);
-            color: var(--text-color);
-            font-family: inherit;
-            transition: all 0.2s;
-        }
-
-        .search-input:focus {
-            outline: none;
-            border-color: var(--primary-color);
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-        }
-
-        /* Chat Bot */
-        .chat-widget {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            width: 380px;
-            background: var(--surface-color);
-            backdrop-filter: blur(20px);
-            border-radius: 16px;
-            border: 1px solid var(--border-color);
-            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.5);
-            display: flex;
-            flex-direction: column;
-            height: 500px;
-            z-index: 1000;
-            display: none;
-            animation: slideUp 0.3s ease;
-        }
-
-        .chat-header {
-            padding: 18px 24px;
-            background: var(--primary-gradient);
-            color: var(--text-color);
-            border-radius: 16px 16px 0 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-weight: 500;
-        }
-
-        .chat-messages {
-            flex: 1;
-            padding: 20px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-
-        .message {
-            max-width: 85%;
-            padding: 12px 16px;
-            border-radius: 12px;
-            font-size: 0.875rem;
-            line-height: 1.5;
-        }
-
-        .message.bot {
-            background-color: rgba(255, 255, 255, 0.05);
-            align-self: flex-start;
-            border-bottom-left-radius: 4px;
-        }
-
-        .message.user {
-            background: var(--primary-gradient);
-            align-self: flex-end;
-            border-bottom-right-radius: 4px;
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
-        }
-
-        .chat-input {
-            padding: 16px;
-            border-top: 1px solid var(--border-color);
-            display: flex;
-            gap: 10px;
-        }
-        
-        .chat-toggle {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            width: 56px;
-            height: 56px;
-            border-radius: 28px;
-            background: var(--primary-gradient);
-            color: var(--text-color);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.4);
-            z-index: 999;
-            font-size: 1.5rem;
-            transition: transform 0.2s;
-        }
-        
-        .chat-toggle:hover {
-            transform: scale(1.05);
-        }
-
-        /* Folder Explorer Specific Styles */
-        .explorer-layout {
-            display: grid;
-            grid-template-columns: 250px 1fr;
-            gap: 24px;
-            height: calc(100vh - 170px);
-        }
-
-        .folder-grid {
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            overflow-y: auto;
-            padding-right: 10px;
-        }
-
-        .folder-card {
-            background: rgba(30, 38, 56, 0.4);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 12px;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .folder-card.active {
-            background: rgba(40, 50, 75, 0.6);
-            border: 1px solid rgba(59, 130, 246, 0.5);
-            box-shadow: 0 0 20px rgba(59, 130, 246, 0.15);
-        }
-
-        .folder-icon-large {
-            font-size: 5rem;
-            margin-bottom: 15px;
-            opacity: 0.6;
-        }
-
-        .folder-card-title {
-            font-weight: 600;
-            font-size: 1.1rem;
-            color: var(--text-color);
-            margin-bottom: 4px;
-        }
-
-        .folder-card-meta {
-            font-size: 0.75rem;
-            color: var(--text-muted);
-        }
-
-        /* List View Modifier for Folder Cards */
-        .list-view .folder-card {
-            flex-direction: row;
-            padding: 12px 15px;
-            align-items: center;
-            text-align: left;
-        }
-        
-        .list-view .folder-icon-large {
-            font-size: 2rem;
-            margin-bottom: 0;
-            margin-right: 15px;
-        }
-
-        .list-view .folder-card-title {
-            font-size: 0.95rem;
-            margin-bottom: 0;
-        }
-
-        .list-view .folder-card-meta {
-            margin-left: auto;
-            font-size: 0.7rem;
-        }
-
-        .document-list {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            overflow-y: auto;
-            padding-right: 10px;
-        }
-
-        .doc-header-card {
-            background: rgba(30, 38, 56, 0.4);
-            border: 1px solid rgba(255,255,255,0.05);
-            border-radius: 12px;
-            padding: 16px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 8px;
-        }
-
-        .doc-card {
-            background: rgba(20, 25, 35, 0.8);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 12px;
-            padding: 16px;
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            transition: all 0.2s;
-        }
-
-        .doc-card:hover {
-            border-color: rgba(59, 130, 246, 0.4);
-            background: rgba(30, 38, 56, 0.8);
-        }
-
-        .doc-card.active-doc {
-            border-color: rgba(16, 185, 129, 0.5);
-            box-shadow: 0 0 15px rgba(16, 185, 129, 0.15);
-        }
-
-        .doc-thumbnail {
-            width: 60px;
-            height: 80px;
-            background: #fff;
-            border-radius: 4px;
-            display: flex;
-            align-items: flex-end;
-            justify-content: flex-end;
-            padding: 4px;
-            position: relative;
-        }
-
-        .doc-thumbnail::before {
-            content: "📄";
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 1.5rem;
-            color: #ccc;
-        }
-
-        .pdf-badge {
-            background: #ef4444;
-            color: var(--text-color);
-            font-size: 0.6rem;
-            font-weight: bold;
-            padding: 2px 6px;
-            border-radius: 3px;
-            z-index: 2;
-        }
-
-        .doc-info {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        
-        .doc-title {
-            font-weight: 600;
-            font-size: 1rem;
-            color: var(--text-color);
-        }
-        
-        .doc-meta-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 10px;
-            margin-top: 4px;
-        }
-
-        .doc-meta-item {
-            display: flex;
-            flex-direction: column;
-            font-size: 0.8rem;
-        }
-        
-        .doc-meta-label {
-            color: var(--text-muted);
-            margin-bottom: 2px;
-        }
-        
-        .doc-meta-value {
-            color: var(--text-color);
-            font-weight: 500;
-        }
-
-        .doc-actions {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
-        
-        .icon-btn {
-            width: 36px;
-            height: 36px;
-            border-radius: 8px;
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
-            color: var(--text-muted);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        
-        .icon-btn:hover {
-            background: rgba(255,255,255,0.1);
-            color: var(--text-color);
-        }
-
-        .badge-hollow {
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            letter-spacing: 0.5px;
-            background: transparent;
-        }
-        .badge-hollow.verified { color: #10b981; border: 1px solid #10b981; }
-        .badge-hollow.processed { color: #14b8a6; border: 1px solid #14b8a6; }
-
-        /* Top Header specific */
-        .top-search-bar {
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
-            padding: 10px 16px;
-            border-radius: 8px;
-            width: 500px;
-            color: var(--text-color);
-            font-family: inherit;
-        }
-        .filter-btn {
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
-            padding: 8px 16px;
-            border-radius: 8px;
-            color: var(--text-color);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-        }
-        
-        .breadcrumbs {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            margin-bottom: 20px;
-        }
-
-        /* Markdown Report Styles */
-        .markdown-report {
-            font-family: 'Outfit', sans-serif;
-            color: var(--text-color);
-            line-height: 1.7;
-            font-size: 0.95rem;
-        }
-        .markdown-report h1, .markdown-report h2, .markdown-report h3 {
-            color: #60a5fa;
-            margin-top: 1.5em;
-            margin-bottom: 0.75em;
-            font-weight: 600;
-        }
-        .markdown-report h1 { font-size: 1.6rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; }
-        .markdown-report h2 { font-size: 1.3rem; }
-        .markdown-report h3 { font-size: 1.1rem; }
-        .markdown-report p { margin-bottom: 1em; }
-        .markdown-report ul, .markdown-report ol {
-            margin-left: 1.5em;
-            margin-bottom: 1em;
-        }
-        .markdown-report li { margin-bottom: 0.5em; }
-        .markdown-report strong { color: #f8fafc; font-weight: 600; }
-        .markdown-report table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 1.5em 0;
-            background: rgba(0,0,0,0.2);
-            border-radius: 8px;
-            overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.05);
-        }
-        .markdown-report th, .markdown-report td {
-            padding: 12px 16px;
-            text-align: left;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
-        }
-        .markdown-report th {
-            background: rgba(59, 130, 246, 0.1);
-            color: #93c5fd;
-            font-weight: 500;
-            text-transform: uppercase;
-            font-size: 0.8rem;
-            letter-spacing: 0.5px;
-        }
-        .markdown-report tr:hover td {
-            background-color: rgba(255,255,255,0.02);
-        }
-        .markdown-report tr:last-child td {
-            border-bottom: none;
-        }
-    </style>
+    <title>EFL Global IDP — Logistics Portal</title>
+    <link rel="icon" type="image/jpeg" href="logo.jpg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/idp-theme.css?v=1.5.0">
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+    <!-- Client-side PDF report engine (falls back to the browser print dialog if unavailable) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <!-- QR code for the driver upload link -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 
-    <!-- Sidebar -->
-    <div class="sidebar">
-        <div class="logo" style="display: flex; flex-direction: column; align-items: flex-start;">
-            <div><span style="color: #ffffff; font-weight: 600;">EFL</span><span style="font-weight: 400; font-size: 0.9rem; line-height: 1.1; margin-left: 5px; opacity: 0.9;">GLOBAL IDP</span></div>
-            <div style="font-size: 0.65rem; font-weight: 300; opacity: 0.5; margin-top: 4px; letter-spacing: 0.5px;">Logistics Park (Pvt) Limited</div>
+    <!-- ============================================================ SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <img src="logo.jpg" alt="3PL EFL Global" class="brand-logo-img">
+            <div>
+                <div class="brand-name">EFL <span>Global</span> IDP</div>
+                <div class="brand-sub">Logistics Park (Pvt) Limited</div>
+            </div>
         </div>
-        <div class="nav-items">
-            <div class="nav-item active" onclick="switchView('main-dashboard')">
-                <span style="font-size: 1.2rem; opacity: 0.7;">⊞</span> Dashboard
-            </div>
-            <div class="nav-item" onclick="switchView('explorer')">
-                <span style="font-size: 1.2rem;">📁</span> Folder Explorer
-            </div>
+        <nav class="nav" id="nav">
+            <div class="nav-section">Overview</div>
+            <button class="nav-item active" data-view="main-dashboard" onclick="switchView('main-dashboard')">
+                <span class="ico">📊</span> Master Dashboard
+            </button>
 
-            <div class="nav-item" onclick="switchView('reports')">
-                <span style="font-size: 1.2rem; opacity: 0.7;">📄</span> Reports <span style="margin-left: auto; font-size: 0.8rem; opacity: 0.5;">⌄</span>
+            <div class="nav-section">Warehouse Pages</div>
+            <div id="nav-warehouses"><!-- 7 warehouse hubs injected by JS --></div>
+
+            <div class="nav-section">Exploration</div>
+            <button class="nav-item" data-view="explorer" onclick="switchView('explorer')">
+                <span class="ico">📁</span> Folder Explorer
+            </button>
+            <button class="nav-item" data-view="pods" onclick="switchView('pods')">
+                <span class="ico">📦</span> POD Documents <span class="count" id="nav-count-pods">0</span>
+            </button>
+            <button class="nav-item" data-view="driver-pods" onclick="switchView('driver-pods')">
+                <span class="ico">🚚</span> Driver POD <span class="count" id="nav-count-driver-pods" title="Waiting for approval">0</span>
+            </button>
+            <button class="nav-item" data-view="exceptions" onclick="switchView('exceptions')">
+                <span class="ico">⚠️</span> Exception Logs <span class="count" id="nav-count-exceptions">0</span>
+            </button>
+
+            <div class="nav-section">Intelligence</div>
+            <button class="nav-item" data-view="reports" onclick="switchView('reports')">
+                <span class="ico">✨</span> AI Report Generator
+            </button>
+
+            <div class="nav-section">Account</div>
+            <button class="nav-item" data-view="profile" onclick="switchView('profile')">
+                <span class="ico">👤</span> User Profile
+            </button>
+            <button class="nav-item" style="color: #ef4444;" onclick="logoutUser()">
+                <span class="ico">🚪</span> Sign Out
+            </button>
+        </nav>
+        <div class="sidebar-foot"><span>IDP v1.2.0</span><span id="sidebar-clock">—</span></div>
+    </aside>
+
+    <!-- ============================================================ MAIN -->
+    <div class="main">
+        <header class="topbar">
+            <div class="topbar-title">
+                <button class="btn btn-ghost btn-icon menu-btn" onclick="document.body.classList.toggle('nav-open')" aria-label="Menu">☰</button>
+                <span class="portal">🌐 EFL Global Logistics Portal</span>
+                <span class="sep">/</span>
+                <span class="crumb" id="page-title">Master Dashboard</span>
             </div>
-            <div class="nav-item" onclick="switchView('exceptions')">
-                <span style="font-size: 1.2rem; opacity: 0.7;">⚙️</span> Admin <span style="margin-left: auto; font-size: 0.8rem; opacity: 0.5;">⌄</span>
+            <div class="topbar-actions">
+                <button class="chip hide-sm" onclick="switchView('exceptions')" title="Exceptions this month">
+                    🔔 Alerts <span class="badge-dot" id="top-alerts">0</span>
+                </button>
+                <span class="chip hide-sm" title="Dashboard auto-refreshes every 30 seconds"><span class="dot-pulse"></span> Live Sync</span>
+                <div class="user-chip" onclick="switchView('profile')" title="View Account Profile">
+                    <div class="avatar" id="header-user-avatar">AD</div>
+                    <div class="who"><b id="header-user-name">Administrator</b><span id="header-user-role">admin@efl.com</span></div>
+                </div>
+                <button class="btn btn-ghost btn-sm" onclick="logoutUser()" title="Sign out of IDP system" style="color:#ef4444; border:1px solid rgba(239, 68, 68, 0.25); border-radius:8px; font-weight:600; padding:4px 10px;">
+                    🚪 Sign Out
+                </button>
             </div>
-            <div style="margin-top: 20px;" class="nav-item" onclick="switchView('profile')">
-                <span style="font-size: 1.2rem; opacity: 0.7;">👤</span> User Profile
+        </header>
+
+        <main class="content" id="content">
+
+            <!-- ======================================================== MASTER DASHBOARD -->
+            <section id="view-main-dashboard" class="view active">
+                <div class="hero">
+                    <img class="hero-img on" src="ai_warehouse_logistics_1785997903219.png" alt="">
+                    <img class="hero-img" src="container_arrival_1785998407874.png" alt="">
+                    <img class="hero-img" src="unloading_packages_1785998435153.png" alt="">
+                    <div class="hero-overlay">
+                        <div class="live-line"><span class="dot-pulse"></span> LIVE AI MONITORING · 7 WAREHOUSES</div>
+                        <h1>Real-Time<br><span>Intelligent Document Processing</span></h1>
+                        <p>Every Bat Server tags its scans with its warehouse. Open any warehouse page for its own KPIs, monthly grid and one-click PDF audit report.</p>
+                    </div>
+                </div>
+
+                <div class="wh-toolbar-card">
+                    <div class="toolbar-left">
+                        <div class="field">
+                            <label for="master-month">Reporting Period</label>
+                            <select id="master-month" class="select month-select" onchange="applyMasterFilters()"></select>
+                        </div>
+                        <div class="field">
+                            <label for="master-warehouse">Warehouse</label>
+                            <select id="master-warehouse" class="select warehouse-select" onchange="applyMasterFilters()"></select>
+                        </div>
+                        <div class="field">
+                            <label for="master-status">Status</label>
+                            <select id="master-status" class="select status-select" onchange="masterState.page = 0; fetchDocuments()"></select>
+                        </div>
+                        <div class="field date-range-field">
+                            <label for="master-date-from">Processed date (From → To)</label>
+                            <div class="date-range">
+                                <input type="date" id="master-date-from" class="input date-input" onchange="if (dateRangeChanged('master-date-from','master-date-to')) applyMasterFilters()">
+                                <span class="date-sep">→</span>
+                                <input type="date" id="master-date-to" class="input date-input" onchange="if (dateRangeChanged('master-date-from','master-date-to')) applyMasterFilters()">
+                                <button type="button" class="btn btn-ghost btn-sm btn-icon date-clear" title="Clear date range"
+                                        onclick="clearDateRange('master-date-from','master-date-to'); applyMasterFilters()">✕</button>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="master-searchby">Search by</label>
+                            <select id="master-searchby" class="select searchby-select"
+                                    onchange="syncSearchPlaceholder(this, 'master-search'); masterState.page = 0; fetchDocuments(); document.getElementById('master-search').focus()">
+                                <option value="gatepass">Gate Pass ID</option><option value="grn">GRN No</option><option value="gdn">GDN No</option>
+                            </select>
+                        </div>
+                        <div class="field search-group">
+                            <label for="master-search">Search</label>
+                            <div class="input-icon"><span class="ico">🔍</span>
+                                <input id="master-search" class="input" placeholder="e.g. 721088 or GP-721088" oninput="debounce('master', () => { masterState.page = 0; fetchDocuments(); })">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="toolbar-right">
+                        <button class="btn btn-ghost" onclick="triggerIngestion()">⚙️ Process Pending Scans</button>
+                        <button class="btn btn-primary" onclick="refreshMaster()">🔄 Refresh</button>
+                    </div>
+                </div>
+
+                <div class="wh-kpi-grid" id="master-kpis"><!-- KPI cards --></div>
+
+                <div class="card section-gap">
+                    <div class="card-head">
+                        <div><h2>Warehouse Network</h2><div class="sub" id="network-sub">Current month throughput per facility</div></div>
+                        <span class="status neutral" id="general-count" title="Scans from legacy Bat servers without a warehouse tag">General / Unassigned: 0</span>
+                    </div>
+                    <div class="card-body"><div class="wh-network" id="wh-network"></div></div>
+                </div>
+
+                <div class="wh-table-card">
+                    <div class="card-head">
+                        <div>
+                            <h2>Recent Processed Gate Passes — All Warehouses</h2>
+                            <div class="sub" id="last-updated">Live updates active</div>
+                        </div>
+                        <div class="export-actions">
+                            <button class="btn btn-ghost btn-sm" onclick="exportList('pdf', 'master')" title="Download this list as a PDF report">📥 PDF</button>
+                            <button class="btn btn-ghost btn-sm" onclick="exportList('excel', 'master')" title="Download this list as an Excel sheet">📊 Excel</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="wh-data-table">
+                            <thead><tr>
+                                <th>Gate Pass ID</th><th>Type</th><th>Document</th><th>Date</th><th>Customer</th>
+                                <th>Vehicle No</th><th>Warehouse</th><th>Processed</th><th style="text-align:center">View</th>
+                            </tr></thead>
+                            <tbody id="dashboard-table-body"></tbody>
+                        </table>
+                    </div>
+                    <footer class="wh-table-footer">
+                        <span class="pagination-info" id="pagination-info">Showing 0 to 0 of 0 entries</span>
+                        <div class="pagination-buttons">
+                            <button class="btn-page" id="btn-prev-page" onclick="prevPage()" disabled>Previous</button>
+                            <span class="current-page-badge" id="master-page-num">Page 1</span>
+                            <button class="btn-page" id="btn-next-page" onclick="nextPage()" disabled>Next</button>
+                        </div>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ======================================================== 7 WAREHOUSE PAGES (rendered from one template) -->
+            <div id="warehouse-views"></div>
+
+            <!-- ======================================================== FOLDER EXPLORER -->
+            <section id="view-explorer" class="view">
+                <div class="wh-header">
+                    <div class="wh-title-group">
+                        <div class="wh-badge-icon">📁</div>
+                        <div>
+                            <div class="wh-eyebrow">Exploration</div>
+                            <h1 class="wh-title">Folder Explorer</h1>
+                            <p class="wh-subtitle">Multi-Warehouse Container &amp; Document Store — type a Gate Pass ID or browse by warehouse and month</p>
+                        </div>
+                    </div>
+                    <div class="wh-status-pills">
+                        <span class="pill">🔒 Single-PDF downloads only</span>
+                    </div>
+                </div>
+
+                <div class="wh-toolbar-card" style="display:block">
+                    <div class="explorer-controls">
+                        <div class="field">
+                            <label for="explorer-warehouse-filter">🏢 Warehouse</label>
+                            <select id="explorer-warehouse-filter" class="select" onchange="explorerFiltersChanged()"></select>
+                        </div>
+                        <div class="field">
+                            <label for="explorer-month-filter">📅 Month</label>
+                            <select id="explorer-month-filter" class="select month-select" onchange="explorerFiltersChanged()"></select>
+                        </div>
+                        <div class="field">
+                            <label for="explorer-searchby">🔎 Search by</label>
+                            <select id="explorer-searchby" class="select searchby-select" onchange="syncSearchPlaceholder(this, 'explorer-gp-input')">
+                                <option value="gatepass">Gate Pass ID</option><option value="grn">GRN No</option><option value="gdn">GDN No</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="explorer-gp-input">🔍 Number</label>
+                            <div class="input-icon"><span class="ico">#</span>
+                                <input id="explorer-gp-input" class="input mono" placeholder="e.g. 721088 or GP-721088" autocomplete="off"
+                                       onkeydown="if(event.key==='Enter') locateFolder()">
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" onclick="locateFolder()">⚡ Search / Locate</button>
+                    </div>
+                </div>
+
+                <div class="card section-gap">
+                    <div class="card-head">
+                        <div><h2>Folders in Scope</h2><div class="sub" id="explorer-scope-label">—</div></div>
+                        <div class="pagination-buttons">
+                            <button class="btn-page" id="btn-prev-explorer" onclick="prevExplorerPage()" disabled>Prev</button>
+                            <span class="current-page-badge" id="explorer-pagination-info">Page 1</span>
+                            <button class="btn-page" id="btn-next-explorer" onclick="nextExplorerPage()" disabled>Next</button>
+                        </div>
+                    </div>
+                    <div class="card-body"><div class="folder-strip" id="folder-list-container"></div></div>
+                </div>
+
+                <div class="card" id="explorer-folder-card">
+                    <div class="state-card" id="explorer-empty">
+                        <div class="big">📂</div>
+                        <h3>No folder open</h3>
+                        <p>Type a Gate Pass ID above and press Enter, or pick a folder from the list.</p>
+                    </div>
+                    <div id="explorer-folder" class="hidden"></div>
+                </div>
+            </section>
+
+            <!-- ======================================================== POD (PROOF OF DELIVERY) -->
+            <section id="view-pods" class="view">
+                <div class="wh-header">
+                    <div class="wh-title-group">
+                        <div class="wh-badge-icon">📦</div>
+                        <div>
+                            <div class="wh-eyebrow">Exploration</div>
+                            <h1 class="wh-title">POD Documents</h1>
+                            <p class="wh-subtitle">Proof of Delivery — signed delivery notes scanned without a gate pass. Each POD is saved in its own <span class="mono">POD_&lt;Gate Pass&gt;</span> folder and, when that gate pass exists, inside its gate pass folder too.</p>
+                        </div>
+                    </div>
+                    <div class="wh-status-pills">
+                        <span class="pill" id="pod-stat-total">0 PODs</span>
+                        <span class="pill" id="pod-stat-linked" title="Gate pass exists in the system">✓ 0 linked</span>
+                        <span class="pill" id="pod-stat-unlinked" title="Gate pass not (yet) in the system — POD saved anyway">0 gate pass not found</span>
+                    </div>
+                </div>
+
+                <div class="wh-toolbar-card">
+                    <div class="toolbar-left">
+                        <div class="field">
+                            <label for="pod-warehouse">Warehouse</label>
+                            <select id="pod-warehouse" class="select warehouse-select" onchange="podFiltersChanged()"></select>
+                        </div>
+                        <div class="field">
+                            <label for="pod-month">Delivery month</label>
+                            <select id="pod-month" class="select" onchange="podFiltersChanged()"></select>
+                        </div>
+                        <div class="field">
+                            <label for="pod-linked">Gate pass</label>
+                            <select id="pod-linked" class="select" onchange="podFiltersChanged()">
+                                <option value="">All</option><option value="yes">Found in system</option><option value="no">Not found</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="pod-searchby">Search by</label>
+                            <select id="pod-searchby" class="select" onchange="podFiltersChanged(); document.getElementById('pod-search').focus()">
+                                <option value="all">All fields</option><option value="gatepass">Gate Pass No</option>
+                                <option value="gdn">GDN Number</option><option value="customer">Customer</option>
+                            </select>
+                        </div>
+                        <div class="field search-group">
+                            <label for="pod-search">Search</label>
+                            <div class="input-icon"><span class="ico">🔍</span>
+                                <input id="pod-search" class="input" placeholder="e.g. 743750, GDN0000025561 or SPAR" oninput="debounce('pods', podFiltersChanged)">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="toolbar-right"><button class="btn btn-primary" onclick="loadPods()">🔄 Refresh</button></div>
+                </div>
+
+                <div class="wh-table-card">
+                    <div class="card-head">
+                        <div><h2>Received PODs</h2><div class="sub" id="pod-updated">—</div></div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="wh-data-table">
+                            <thead><tr>
+                                <th>GDN Number</th><th>Gate Pass No</th><th>Date</th><th>Customer</th>
+                                <th>Warehouse</th><th>Received</th><th style="text-align:center">View</th>
+                            </tr></thead>
+                            <tbody id="pod-table-body"></tbody>
+                        </table>
+                    </div>
+                    <footer class="wh-table-footer">
+                        <span class="pagination-info" id="pod-pagination-info">Showing 0 of 0 records</span>
+                        <div class="pagination-buttons">
+                            <button class="btn-page" id="btn-prev-pods" onclick="prevPodPage()" disabled>Previous</button>
+                            <span class="current-page-badge" id="pod-page-num">Page 1</span>
+                            <button class="btn-page" id="btn-next-pods" onclick="nextPodPage()" disabled>Next</button>
+                        </div>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ======================================================== DRIVER POD (mobile uploads from drivers) -->
+            <section id="view-driver-pods" class="view">
+                <div class="wh-header">
+                    <div class="wh-title-group">
+                        <div class="wh-badge-icon">🚚</div>
+                        <div>
+                            <div class="wh-eyebrow">Exploration</div>
+                            <h1 class="wh-title">Driver POD</h1>
+                            <p class="wh-subtitle">POD photos and documents sent by container drivers from their mobile phone. Approved PODs are saved in the main POD folder; declined PODs stay in the Driver POD <span class="mono">Declined</span> section and are never linked.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card drv-link-card hidden" id="drv-link-card">
+                    <div class="card-head"><div><h2>📱 Driver upload link</h2><div class="sub">Share this link (or the QR code) with drivers. With it drivers can only capture / upload PODs. They cannot log in to the system.</div></div></div>
+                    <div class="drv-link-body">
+                        <div id="drv-qr" class="drv-qr" title="Drivers scan this with their phone camera"></div>
+                        <div class="drv-link-main">
+                            <input class="input mono" id="drv-link-url" readonly onclick="this.select()">
+                            <div class="drv-link-actions">
+                                <button class="btn btn-primary btn-sm" onclick="copyDriverLink()">📋 Copy link</button>
+                                <a class="btn btn-ghost btn-sm" id="drv-link-open" target="_blank" rel="noopener">🔗 Open</a>
+                                <button class="btn btn-ghost btn-sm" onclick="printDriverQr()">🖨️ Print QR</button>
+                                <button class="btn btn-danger-ghost btn-sm" id="drv-link-regen" onclick="regenerateDriverLink()">♻️ New link</button>
+                            </div>
+                            <div class="muted" id="drv-link-note" style="font-size:.78rem"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wh-toolbar-card">
+                    <div class="toolbar-left">
+                        <div class="drv-tabs" role="tablist">
+                            <button class="drv-tab active" data-status="PENDING" onclick="setDriverPodTab('PENDING')">⏳ Pending <span id="drv-count-pending">0</span></button>
+                            <button class="drv-tab" data-status="APPROVED" onclick="setDriverPodTab('APPROVED')">✅ Approved <span id="drv-count-approved">0</span></button>
+                            <button class="drv-tab" data-status="DECLINED" onclick="setDriverPodTab('DECLINED')">❌ Declined <span id="drv-count-declined">0</span></button>
+                        </div>
+                        <div class="field search-group">
+                            <label for="drv-search">Search</label>
+                            <div class="input-icon"><span class="ico">🔍</span>
+                                <input id="drv-search" class="input" placeholder="Reference, gate pass, GDN or customer" oninput="debounce('drvpods', driverPodFiltersChanged)">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="toolbar-right"><button class="btn btn-primary" onclick="loadDriverPods()">🔄 Refresh</button></div>
+                </div>
+
+                <div class="wh-table-card">
+                    <div class="card-head">
+                        <div><h2 id="drv-table-title">Pending driver PODs</h2><div class="sub" id="drv-updated">—</div></div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="wh-data-table">
+                            <thead><tr>
+                                <th>Reference</th><th>Gate Pass No</th><th>GDN Number</th><th>Customer</th>
+                                <th style="text-align:center">Pages</th><th>Submitted</th><th>Status</th><th style="text-align:center">View</th>
+                            </tr></thead>
+                            <tbody id="drv-table-body"></tbody>
+                        </table>
+                    </div>
+                    <footer class="wh-table-footer">
+                        <span class="pagination-info" id="drv-pagination-info">Showing 0 of 0 records</span>
+                        <div class="pagination-buttons">
+                            <button class="btn-page" id="btn-prev-drv" onclick="prevDriverPodPage()" disabled>Previous</button>
+                            <span class="current-page-badge" id="drv-page-num">Page 1</span>
+                            <button class="btn-page" id="btn-next-drv" onclick="nextDriverPodPage()" disabled>Next</button>
+                        </div>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ======================================================== EXCEPTIONS -->
+            <section id="view-exceptions" class="view">
+                <div class="wh-toolbar-card">
+                    <div class="toolbar-left">
+                        <div class="field">
+                            <label for="exceptions-warehouse">Warehouse</label>
+                            <select id="exceptions-warehouse" class="select warehouse-select" onchange="fetchExceptions()"></select>
+                        </div>
+                        <div class="field">
+                            <label for="exceptions-month">Month</label>
+                            <select id="exceptions-month" class="select month-select" onchange="fetchExceptions()"></select>
+                        </div>
+                    </div>
+                    <div class="toolbar-right"><button class="btn btn-primary" onclick="fetchExceptions()">🔄 Refresh</button></div>
+                </div>
+                <div class="wh-table-card">
+                    <div class="card-head"><div><h2>Dead-Letter Queue (DLQ)</h2><div class="sub">Mismatches, unreadable QR codes and failed scans that need human review</div></div></div>
+                    <div class="table-responsive">
+                        <table class="wh-data-table">
+                            <thead><tr><th>Status</th><th>Source / ID</th><th>Gate Pass</th><th>Container No</th><th>Warehouse</th><th>Error Reason</th><th>Date</th><th style="text-align:center">Action</th></tr></thead>
+                            <tbody id="exceptions-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ======================================================== AI REPORTS -->
+            <section id="view-reports" class="view">
+                <div class="card">
+                    <div class="card-head">
+                        <div><h2>✨ AI Report Generator</h2><div class="sub">Ask the AI to generate any custom report from your processed document data.</div></div>
+                    </div>
+                    <div class="ai-chat" id="ai-report-chat">
+                        <div class="ai-msg">
+                            <div class="ai-ava">🤖</div>
+                            <div class="ai-bubble">
+                                <p style="margin-bottom:8px">Hello! I'm your IDP Reporting Assistant. Ask me for custom reports based on your container and document data.</p>
+                                <p class="muted" style="font-size:0.82rem">Try: “Summarise exceptions per warehouse this month”, “Which warehouse processed the most gate passes?”, “List containers with missing invoices”.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ai-input-row">
+                        <input type="text" id="ai-report-input" class="input" placeholder="Describe the report you want to generate..." onkeydown="if(event.key==='Enter') generateAIReport()">
+                        <button class="btn btn-primary" onclick="generateAIReport()">Generate ✨</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ======================================================== PROFILE -->
+            <section id="view-profile" class="view">
+                <div class="profile-grid">
+                    <div class="card" style="padding:34px 22px; text-align:center">
+                        <div style="position:relative; width:112px; margin:0 auto 16px">
+                            <div class="avatar" style="width:112px;height:112px;border:3px solid var(--primary-ring)">
+                                <span style="font-size:2rem" id="profile-avatar-initials">AD</span>
+                            </div>
+                        </div>
+                        <h2 style="font-size:1.35rem" id="profile-name-display">Administrator</h2>
+                        <div style="color:var(--primary); font-weight:600; margin:4px 0 12px; font-size:0.88rem" id="profile-role-display">System Administrator</div>
+                        <p class="muted" style="font-size:0.84rem; margin-bottom:18px">Managing document processing and automated extraction workflows across all 7 EFL warehouses.</p>
+                        <div style="display:flex; gap:10px">
+                            <button class="btn btn-primary" style="flex:1" onclick="toast('Profile details synced from server.', 'ok')">Refresh Profile</button>
+                            <button class="btn btn-ghost" style="flex:1; color:#ef4444; border-color:rgba(239, 68, 68, 0.3)" onclick="logoutUser()">Log Out</button>
+                        </div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:22px">
+                        <div class="card">
+                            <div class="card-head"><h2>👤 Account Information</h2></div>
+                            <div class="card-body form-grid">
+                                <div class="field"><label>Full Name</label><input class="input" id="profile-input-name" value="Administrator" readonly></div>
+                                <div class="field"><label>Email Address</label><input class="input" id="profile-input-email" value="admin@efl.com" readonly></div>
+                                <div class="field"><label>Role</label><input class="input" id="profile-input-role" value="admin" readonly></div>
+                                <div class="field"><label>Assigned Facility</label><input class="input" id="profile-input-wh" value="ALL" readonly></div>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-head"><h2>⚙️ Preferences &amp; Security</h2></div>
+                            <div class="card-body" style="padding-top:4px; padding-bottom:4px">
+                                <div class="pref-row"><div><b>Email Notifications</b><div class="muted" style="font-size:0.82rem">Receive daily exception reports (DLQ) per warehouse.</div></div><button class="switch on" onclick="this.classList.toggle('on')"></button></div>
+                                <div class="pref-row"><div><b>Two-Factor Authentication (2FA)</b><div class="muted" style="font-size:0.82rem">Require a code when logging in from unknown devices.</div></div><button class="switch" onclick="this.classList.toggle('on')"></button></div>
+                                <div class="pref-row"><div><b>Default Landing Page</b><div class="muted" style="font-size:0.82rem">Page opened when the portal loads on this browser.</div></div>
+                                    <select class="select" id="pref-landing" onchange="saveLanding(this.value)"></select></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ============================================================ DOCUMENT VIEWER MODAL -->
+    <div class="modal-backdrop" id="doc-modal" onclick="if(event.target===this) closeDocModal()">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="doc-modal-title">
+            <div class="modal-head">
+                <h3 id="doc-modal-title">Documents</h3>
+                <div style="display:flex; gap:8px; flex-wrap:wrap">
+                    <button class="btn btn-ghost btn-sm" id="doc-modal-explorer">📁 Open in Folder Explorer</button>
+                    <a class="btn btn-ghost btn-sm" id="doc-modal-deeplink" target="_blank" rel="noopener">🔗 Deep-Link Viewer</a>
+                    <a class="btn btn-primary btn-sm" id="doc-modal-download">📥 Download PDF</a>
+                    <a class="btn btn-ghost btn-sm hidden" id="doc-modal-excel">📊 Excel</a>
+                    <a class="btn btn-ghost btn-sm hidden" id="doc-modal-zip">📦 Both</a>
+                    <span id="doc-modal-admin" class="hidden" style="display:contents"></span>
+                    <button class="btn btn-ghost btn-sm btn-icon" onclick="closeDocModal()" aria-label="Close">✕</button>
+                </div>
             </div>
-            <div class="nav-item">
-                <span style="font-size: 1.2rem; opacity: 0.7;">❓</span> Help
+            <div class="modal-details" id="doc-modal-details"></div>
+            <div class="modal-body">
+                <div class="modal-files" id="doc-modal-files"></div>
+                <div class="modal-viewer"><iframe id="doc-modal-iframe" title="PDF preview"></iframe></div>
             </div>
         </div>
     </div>
 
-    <!-- Main Content -->
-    <div class="main-content">
-        <div class="header" style="padding: 20px 30px; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); align-items: center;">
-            <!-- Default Header Left (Hidden on Explorer) -->
-            <div id="default-header-left" style="display: none; align-items: center; gap: 20px; flex: 1;">
-                <h1 id="page-title" style="font-size: 1.5rem; margin: 0;">System ID ⌄</h1>
-            </div>
+    <div class="toasts" id="toasts"></div>
 
-            <!-- Explorer Header Left (Shown only on Explorer) -->
-            <div id="explorer-header-left" style="display: flex; flex-direction: column; flex: 1;">
-                <div style="display: flex; align-items: center; gap: 15px;">
-                    <div style="position: relative;">
-                        <input type="text" class="top-search-bar" placeholder="Search by Date (DD/MM/YYYY), Container ID, BOL, Status...">
-                        <span style="position: absolute; right: 15px; top: 10px; color: var(--text-muted);">🔍</span>
-                    </div>
-                    <button class="filter-btn">
-                        <span>Filter</span>
-                    </button>
-                </div>
-                <div id="search-tags-container" style="display: none; font-size: 0.85rem; color: var(--text-muted); margin-top: 15px; align-items: center;">Searching for: </div>
-            </div>
-            
-            <div style="display: flex; align-items: center; gap: 20px;">
-                <div style="position: relative; cursor: pointer; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
-                    <span style="font-size: 1.1rem;">🔔</span>
-                    <span style="position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; background: #ef4444; border-radius: 50%;"></span>
-                </div>
-                <div onclick="switchView('profile')" style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
-                    <div style="width: 40px; height: 40px; background: #ccc; border-radius: 50%; overflow: hidden;">
-                        <img src="https://i.pravatar.cc/100?img=11" id="header-profile-img" alt="User" style="width: 100%; height: 100%; object-fit: cover;">
-                    </div>
-                    <div style="display: flex; flex-direction: column;">
-                        <span style="font-weight: 600; font-size: 0.9rem; color: var(--text-color);">Alex Thompson</span>
-                        <span style="font-size: 0.75rem; color: var(--text-muted);">IDP Manager</span>
-                    </div>
-                </div>
-                <div style="font-size: 1.2rem; color: var(--text-muted); cursor: pointer; margin-left: 10px;">⚙️</div>
-            </div>
-        </div>
-        
-        <div class="content-area">
-            
-            <!-- View: Main Dashboard -->
-            <div id="view-main-dashboard" class="view active">
-                <!-- Hero Section for First Impression -->
-                <div class="hero-section" style="position: relative; width: 100%; height: 280px; border-radius: 16px; overflow: hidden; margin-bottom: 30px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.1);">
-                    <!-- Images for Carousel -->
-                    <img class="hero-img active" src="ai_warehouse_logistics_1785997903219.png" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 1; transition: opacity 1.5s ease-in-out; filter: brightness(0.6);">
-                    <img class="hero-img" src="container_arrival_1785998407874.png" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.5s ease-in-out; filter: brightness(0.6);">
-                    <img class="hero-img" src="unloading_packages_1785998435153.png" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.5s ease-in-out; filter: brightness(0.6);">
-                    
-                    <!-- Overlay Content -->
-                    <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, rgba(11, 12, 16, 0.95) 0%, rgba(11, 12, 16, 0.6) 40%, transparent 100%); display: flex; flex-direction: column; justify-content: center; padding: 0 50px; z-index: 2;">
-                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-                            <div style="width: 8px; height: 8px; background: var(--success-color); border-radius: 50%; box-shadow: 0 0 10px var(--success-color); animation: pulse 2s infinite;"></div>
-                            <span style="color: var(--success-color); font-weight: 600; font-size: 0.85rem; letter-spacing: 2px;">LIVE AI MONITORING ACTIVE</span>
-                        </div>
-                        <h2 style="font-size: 2.8rem; font-weight: 700; color: var(--text-color); margin-bottom: 15px; text-shadow: 0 2px 10px rgba(0,0,0,0.8); line-height: 1.1;">Real-Time<br><span style="background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Intelligent Document Processing</span></h2>
-                        <p style="font-size: 1.05rem; color: rgba(255, 255, 255, 0.7); max-width: 450px; line-height: 1.6;">Welcome to the automated nervous system of Logistics Park. Our AI agents are continuously monitoring, extracting, and organizing global shipping documents.</p>
-                    </div>
-                </div>
-
-                
-                <div class="card">
-                    <div class="card-header">
-                        <div style="display: flex; flex-direction: column;">
-                            <h2>Recent Processed Gate Passes</h2>
-                            <div style="display:flex; gap:8px; align-items:center; margin-top: 5px;">
-                                <span style="height:8px; width:8px; background-color:var(--success-color); border-radius:50%; display:inline-block; animation: pulse 2s infinite;"></span>
-                                <span id="last-updated" style="color: var(--text-muted); font-size: 0.75rem;">Live updates active</span>
-                            </div>
-                        </div>
-                        <div style="display: flex; gap: 10px;">
-                            <button class="btn btn-outline" onclick="triggerIngestion()">Process Pending Scans</button>
-                            <button class="btn" onclick="fetchDocuments()">Refresh</button>
-                        </div>
-                    </div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Container No</th>
-                                <th>Gate Pass No</th>
-                                <th>Destination</th>
-                                <th>Status</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="dashboard-table-body">
-                            <!-- Rows populated by JS -->
-                        </tbody>
-                    </table>
-                </div>
-            
-
-            
-            </div>
-            
-            <!-- View: Explorer -->
-            <div id="view-explorer" class="view">
-                
-                
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-                    <h2 style="font-size: 1.5rem; font-weight: 600;">Folder Explorer</h2>
-                    <div style="display: flex; gap: 12px; align-items: center;">
-                        <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 8px 16px; border-radius: 8px; font-size: 0.85rem; color: var(--text-muted); cursor: pointer;">
-                            Sort by ⌄
-                        </div>
-                        <div class="icon-btn" style="border-radius: 8px;">⋮</div>
-                    </div>
-                </div>
-
-                <div class="explorer-layout">
-                    <!-- Left: Folders -->
-                    <div class="folder-grid">
-                        <div style="display: flex; background: rgba(30, 38, 56, 0.4); border-radius: 8px; padding: 4px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.05);">
-                            <div id="btn-grid-view" onclick="toggleFolderView('grid')" style="flex: 1; text-align: center; padding: 6px; background: rgba(255,255,255,0.1); border-radius: 6px; font-size: 0.85rem; cursor: pointer; color: var(--text-color);">⊞ Grid</div>
-                            <div id="btn-list-view" onclick="toggleFolderView('list')" style="flex: 1; text-align: center; padding: 6px; font-size: 0.85rem; color: var(--text-muted); cursor: pointer;">≣ List</div>
-                        </div>
-
-                        <!-- Populated dynamically by JS -->
-                        <div id="folder-list-container"></div>
-                    </div>
-
-                    <!-- Right: Documents -->
-                    <div class="document-list">
-                        <!-- Header Box -->
-                        <div style="margin-bottom: 10px;">
-                            <div style="font-weight: 600; font-size: 1.1rem; margin-bottom: 4px;" id="right-panel-title">Select a Folder</div>
-                            <div style="color: var(--text-muted); font-size: 0.85rem;">Sorted, sequenced documents</div>
-                        </div>
-                        
-                        <div id="embed-doc-list">
-                            <div style="padding: 40px; text-align: center; color: var(--text-muted);">
-                                <div style="font-size: 4rem; margin-bottom: 20px; opacity: 0.3;">📁</div>
-                                Click on a folder on the left to view its extracted documents.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- View: Exceptions -->
-            <div id="view-exceptions" class="view">
-                <div class="card">
-                    <div class="card-header">
-                        <h2>Dead-Letter Queue (DLQ)</h2>
-                        <button class="btn" onclick="fetchExceptions()">Refresh</button>
-                    </div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Container No</th>
-                                <th>Error Reason</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="exceptions-table-body">
-                            <!-- Rows populated by JS -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- View: Reports (AI Report Generator) -->
-            <div id="view-reports" class="view">
-                <div class="card" style="display: flex; flex-direction: column; height: 75vh; padding: 0;">
-                    <div class="card-header" style="border-bottom: 1px solid var(--border-color); padding: 20px;">
-                        <h2 style="display: flex; align-items: center; gap: 10px;">✨ AI Report Generator</h2>
-                        <p style="color: var(--text-muted); margin-top: 5px; font-size: 0.9rem;">Ask the AI to generate any custom report from your processed document data.</p>
-                    </div>
-                    
-                    <div id="ai-report-chat" style="flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; background: rgba(0,0,0,0.2);">
-                        <!-- Initial AI Message -->
-                        <div style="display: flex; gap: 15px;">
-                            <div style="width: 40px; height: 40px; background: var(--primary-gradient); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">🤖</div>
-                            <div style="background: rgba(255,255,255,0.05); padding: 15px 20px; border-radius: 12px; border-top-left-radius: 0; max-width: 80%; border: 1px solid rgba(255,255,255,0.1);">
-                                <p style="margin-bottom: 10px;">Hello! I'm your IDP Reporting Assistant. You can ask me to generate custom reports based on your container and document data.</p>
-                                <p style="color: var(--text-muted); font-size: 0.85rem;">Try asking something like:</p>
-                                <ul style="color: var(--text-muted); font-size: 0.85rem; margin-top: 5px; padding-left: 20px;">
-                                    <li>"Generate a report of all containers with exceptions this week."</li>
-                                    <li>"Show me processing volume by document type for October."</li>
-                                    <li>"Create a summary of total gate passes missing commercial invoices."</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div style="padding: 20px; border-top: 1px solid var(--border-color); background: var(--surface-color);">
-                        <div style="display: flex; gap: 15px; position: relative;">
-                            <input type="text" id="ai-report-input" placeholder="Describe the report you want to generate..." onkeypress="if(event.key === 'Enter') generateAIReport()" style="flex: 1; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); padding: 15px 20px; border-radius: 25px; color: var(--text-color); font-size: 1rem; padding-right: 130px;">
-                            <button class="btn" onclick="generateAIReport()" style="position: absolute; right: 8px; top: 8px; bottom: 8px; border-radius: 20px; padding: 0 20px; display: flex; align-items: center; gap: 8px;">
-                                <span>Generate</span> ✨
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            
-            <!-- View: Settings -->
-            <div id="view-settings" class="view">
-                <div class="card">
-                    <div class="card-header">
-                        <h2>?? Settings</h2>
-                    </div>
-                    <div style="padding: 20px;">
-                        <p>User settings and preferences.</p>
-                        <div style="margin-top: 20px; display: flex; align-items: center; gap: 15px;">
-                            <span>Theme:</span>
-                            <div style="width: 50px; height: 26px; background: var(--overlay-10); border-radius: 13px; position: relative; cursor: pointer; transition: all 0.3s;" onclick="toggleSwitch(this, 'darkMode')">
-                                <div style="width: 22px; height: 22px; background: var(--text-color); border-radius: 50%; position: absolute; left: 2px; top: 2px; transition: all 0.3s;"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- View: User Profile -->
-            <div id="view-profile" class="view">
-                <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 24px; align-items: start;">
-                    
-                    <!-- Left: Profile Summary -->
-                    <div class="card" style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 40px 20px;">
-                        <div style="position: relative; margin-bottom: 20px;">
-                            <div style="width: 120px; height: 120px; border-radius: 50%; overflow: hidden; border: 3px solid var(--primary-color); box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);">
-                                <input type="file" id="profileImageUpload" style="display: none;" accept="image/*" onchange="updateProfilePicture(this)">
-                                <img id="main-profile-img" src="https://i.pravatar.cc/150?img=11" alt="Alex Thompson" style="width: 100%; height: 100%; object-fit: cover;">
-                            </div>
-                            <div style="position: absolute; bottom: 5px; right: 5px; background: var(--primary-gradient); width: 30px; height: 30px; border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 0 10px rgba(0,0,0,0.5);" onclick="document.getElementById('profileImageUpload').click()">✏️</div>
-                        </div>
-                        
-                        <h2 style="font-size: 1.5rem; margin-bottom: 5px;">Alex Thompson</h2>
-                        <div style="color: var(--primary-color); font-weight: 600; margin-bottom: 15px; font-size: 0.9rem;">Senior IDP Manager</div>
-                        <div style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 20px; line-height: 1.5;">
-                            Managing document processing and automated extraction workflows at Logistics Park (Pvt) Limited.
-                        </div>
-                        
-                        <div style="display: flex; gap: 10px; width: 100%;">
-                            <button class="btn" style="flex: 1;" onclick="alert('Profile details updated successfully!')">Update Profile</button>
-                            <button class="btn btn-outline" style="flex: 1;" onclick="alert('Logging out of IDP System...')">Log Out</button>
-                        </div>
-                    </div>
-                    
-                    <!-- Right: Profile Details -->
-                    <div style="display: flex; flex-direction: column; gap: 24px;">
-                        
-                        <!-- Account Details -->
-                        <div class="card">
-                            <div class="card-header" style="margin-bottom: 20px;">
-                                <h3 style="font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">👤 Account Information</h3>
-                            </div>
-                            
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 0 24px 24px 24px;">
-                                <div>
-                                    <label style="display: block; color: var(--text-muted); font-size: 0.8rem; margin-bottom: 5px; text-transform: uppercase;">Full Name</label>
-                                    <input type="text" value="Alex Thompson" class="search-input" style="width: 100%; padding: 10px 15px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: var(--text-color);">
-                                </div>
-                                <div>
-                                    <label style="display: block; color: var(--text-muted); font-size: 0.8rem; margin-bottom: 5px; text-transform: uppercase;">Email Address</label>
-                                    <input type="text" value="alex.thompson@logisticspark.com" class="search-input" style="width: 100%; padding: 10px 15px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: var(--text-color);">
-                                </div>
-                                <div>
-                                    <label style="display: block; color: var(--text-muted); font-size: 0.8rem; margin-bottom: 5px; text-transform: uppercase;">Role</label>
-                                    <input type="text" value="Administrator" class="search-input" style="width: 100%; padding: 10px 15px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: var(--text-color);">
-                                </div>
-                                <div>
-                                    <label style="display: block; color: var(--text-muted); font-size: 0.8rem; margin-bottom: 5px; text-transform: uppercase;">Department</label>
-                                    <input type="text" value="Operations & IT" class="search-input" style="width: 100%; padding: 10px 15px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: var(--text-color);">
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- System Settings -->
-                        <div class="card">
-                            <div class="card-header" style="margin-bottom: 20px;">
-                                <h3 style="font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">⚙️ Preferences & Security</h3>
-                            </div>
-                            
-                            <div style="display: flex; flex-direction: column; gap: 15px; padding: 0 24px 24px 24px;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.05);">
-                                    <div>
-                                        <div style="font-weight: 500; margin-bottom: 4px;">Email Notifications</div>
-                                        <div style="font-size: 0.85rem; color: var(--text-muted);">Receive daily exception reports (DLQ) directly to your inbox.</div>
-                                    </div>
-                                    <div style="width: 40px; height: 20px; background: var(--success-color); border-radius: 10px; position: relative; cursor: pointer;" onclick="toggleSwitch(this)">
-                                        <div style="position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; background: var(--surface-color); border-radius: 50%;"></div>
-                                    </div>
-                                </div>
-                                
-                                <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.05);">
-                                    <div>
-                                        <div style="font-weight: 500; margin-bottom: 4px;">Two-Factor Authentication (2FA)</div>
-                                        <div style="font-size: 0.85rem; color: var(--text-muted);">Require an authentication code when logging in from unknown devices.</div>
-                                    </div>
-                                    <div style="width: 40px; height: 20px; background: rgba(255,255,255,0.1); border-radius: 10px; position: relative; cursor: pointer;" onclick="toggleSwitch(this)">
-                                        <div style="position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; background: var(--text-muted); border-radius: 50%;"></div>
-                                    </div>
-                                </div>
-                                
-                                <div style="display: flex; justify-content: space-between; align-items: center;">
-                                    <div>
-                                        <div style="font-weight: 500; margin-bottom: 4px;">Dark Theme</div>
-                                        <div style="font-size: 0.85rem; color: var(--text-muted);">System-wide dark mode interface.</div>
-                                    </div>
-                                    <div style="width: 40px; height: 20px; background: var(--success-color); border-radius: 10px; position: relative; cursor: pointer;" onclick="toggleSwitch(this)">
-                                        <div style="position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; background: var(--surface-color); border-radius: 50%;"></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                    </div>
-                </div>
-            </div>
-            </div>
-        </div>
-    </div>
-    
-    <!-- AI Chat Bot Toggle -->
-    <div class="chat-toggle" onclick="toggleChat()">🤖</div>
-    
-    <!-- AI Chat Bot Widget -->
+    <!-- ============================================================ AI CHAT -->
+    <button class="chat-toggle" onclick="toggleChat()" aria-label="AI Assistant">🤖</button>
     <div class="chat-widget" id="chatWidget">
         <div class="chat-header">
-            <span>AI Assistant</span>
-            <span style="cursor:pointer" onclick="toggleChat()">✕</span>
+            <div style="display:flex; align-items:center; gap:8px">
+                <img src="logo.jpg" alt="3PL EFL" style="width:20px; height:20px; border-radius:4px; object-fit:contain; background:#fff; padding:1px">
+                <span>AI Assistant</span>
+            </div>
+            <button onclick="toggleChat()" aria-label="Close">✕</button>
         </div>
         <div class="chat-messages" id="chatMessages">
-            <div class="message bot">Hello! I am the EFL Global IDP Assistant. How can I help you check container statuses today?</div>
+            <div class="message bot">Hello! I am the EFL Global IDP Assistant. Ask me about container or warehouse status — or type a Gate Pass ID (e.g. “find gate pass 721088”) and I will open its folder and main PDF for you.</div>
         </div>
         <div class="chat-input">
-            <input type="text" class="search-input" id="chatInput" placeholder="Ask a question..." onkeypress="handleChat(event)">
-                                <button class="btn" onclick="sendChatMessage()">Send</button>
+            <input type="text" class="input" id="chatInput" placeholder="Ask a question..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+            <button class="btn btn-primary" onclick="sendChatMessage()">Send</button>
         </div>
     </div>
 
-    <script>
-        const API_BASE = '/api/v1';
-        const TOKEN = 'dummy-jwt-token';
-        
-        // Handle Profile Picture Update
-        function updateProfilePicture(input) {
-            if (input.files && input.files[0]) {
-                var reader = new FileReader();
-                reader.onload = function(e) {
-                    document.getElementById('main-profile-img').src = e.target.result;
-                    document.getElementById('header-profile-img').src = e.target.result;
-                }
-                reader.readAsDataURL(input.files[0]);
-            }
-        }
-        
-        // Initialize WebSocket for real-time updates
-        function connectWebSocket() {
-            const wsUrl = `ws://${window.location.hostname}:${window.location.port || 8000}/api/v1/ws`;
-            const ws = new WebSocket(wsUrl);
-            
-            ws.onopen = function() {
-                console.log("🟢 Connected to Real-Time IDP AI Engine");
-            };
-            
-            ws.onmessage = function(event) {
-                try {
-                    const message = JSON.parse(event.data);
-                    if (message.type === 'DOCUMENT_PROCESSED') {
-                        console.log("Document Processed Event:", message.data);
-                        
-                        // Dynamically refresh the current view
-                        const activeViewId = Array.from(document.querySelectorAll('.view')).find(el => el.classList.contains('active'))?.id;
-                        
-                        if (activeViewId === 'view-container-dashboard') fetchDocuments();
-                        if (activeViewId === 'view-exceptions') fetchExceptions();
-                        if (activeViewId === 'view-explorer') fetchExplorerData();
-                        
-                        // We could also show a small toast notification here
-                    }
-                } catch (e) {
-                    console.error("Error parsing websocket message", e);
-                }
-            };
-            
-            ws.onclose = function() {
-                console.log("🔴 Disconnected from Real-Time IDP. Reconnecting...");
-                setTimeout(connectWebSocket, 5000);
-            };
-        }
-        
-        // Start connection on load
-        connectWebSocket();
-
-        // Hero Carousel Logic
-        let currentHeroImage = 0;
-        function rotateHeroImages() {
-            const images = document.querySelectorAll('.hero-img');
-            if(images.length === 0) return;
-            images.forEach(img => img.style.opacity = '0');
-            currentHeroImage = (currentHeroImage + 1) % images.length;
-            images[currentHeroImage].style.opacity = '1';
-        }
-        setInterval(rotateHeroImages, 5000);
-
-        function switchView(viewName) {
-            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-            document.querySelectorAll('.nav-item').forEach(v => v.classList.remove('active'));
-            
-            document.getElementById(`view-${viewName}`).classList.add('active');
-            
-            const activeNav = Array.from(document.querySelectorAll('.nav-item')).find(el => el.getAttribute('onclick') && el.getAttribute('onclick').includes(`switchView('${viewName}')`));
-            if (activeNav) activeNav.classList.add('active');
-            
-            const titles = {
-                'main-dashboard': 'Main Dashboard',
-                'container-dashboard': 'Container Dashboard',
-                'explorer': 'Folder Explorer',
-                'exceptions': 'Exceptions (DLQ)',
-                'scanning': 'Scanning Process',
-                'reports': 'AI Report Generator',
-                'profile': 'User Profile'
-            };
-            document.getElementById('page-title').innerText = titles[viewName] || 'System ID ⌄';
-            
-            // Toggle Header Search Bar Visibility
-            if (viewName === 'explorer') {
-                document.getElementById('default-header-left').style.display = 'none';
-                document.getElementById('explorer-header-left').style.display = 'flex';
-            } else {
-                document.getElementById('default-header-left').style.display = 'flex';
-                document.getElementById('explorer-header-left').style.display = 'none';
-            }
-            
-            if(viewName === 'container-dashboard') fetchDocuments();
-            if(viewName === 'exceptions') fetchExceptions();
-            if(viewName === 'explorer') fetchExplorerData();
-        }
-
-        async function triggerIngestion() {
-            try {
-                const res = await fetch(`${API_BASE}/trigger-ingestion`, {
-                    method: 'POST',
-                    headers: {'Authorization': `Bearer ${TOKEN}`}
-                });
-                const data = await res.json();
-                alert(data.message);
-                setTimeout(fetchDocuments, 1000);
-            } catch (e) {
-                console.error(e);
-            }
-        }
-
-        async function autoPollIngestion() {
-            try {
-                // Silently trigger background processing of any newly scanned folders
-                await fetch(`${API_BASE}/trigger-ingestion`, {
-                    method: 'POST',
-                    headers: {'Authorization': `Bearer ${TOKEN}`}
-                });
-                
-                // Refresh dashboard data
-                fetchDocuments();
-                fetchExceptions();
-                
-                // If the user is currently looking at the Folder Explorer, refresh it too
-                if(document.getElementById('view-explorer').classList.contains('active')) {
-                    fetchExplorerData();
-                }
-            } catch (e) {
-                console.error("Auto-poll failed:", e);
-            }
-        }
-
-        // Auto-scan and update the system every 30 seconds
-        setInterval(autoPollIngestion, 30000);
-
-
-        async function fetchDocuments() {
-            try {
-                const res = await fetch(`${API_BASE}/documents`, {
-                    headers: {'Authorization': `Bearer ${TOKEN}`}
-                });
-                const docs = await res.json();
-                renderTable('dashboard-table-body', docs);
-            } catch (e) {
-                console.error(e);
-            }
-        }
-        
-        async function fetchExceptions() {
-            try {
-                const res = await fetch(`${API_BASE}/documents/exceptions`, {
-                    headers: {'Authorization': `Bearer ${TOKEN}`}
-                });
-                const docs = await res.json();
-                
-                const tbody = document.getElementById('exceptions-table-body');
-                tbody.innerHTML = '';
-                docs.forEach(doc => {
-                    // Derive scanner source label
-                    let scannerLabel = doc.gate_pass_no || 'Unknown';
-                    if (doc.folder_path) {
-                        const parts = doc.folder_path.replace(/\\/g, '/').split('/');
-                        const base = parts[parts.length - 1];
-                        if (base) scannerLabel = base;
-                    }
-                    const shortId = doc.id ? doc.id.slice(0, 8) + '…' : '—';
-
-                    tbody.innerHTML += `
-                        <tr>
-                            <td>
-                                <div style="display:flex;flex-direction:column;gap:3px">
-                                    <span style="font-size:0.7rem;color:var(--text-muted);font-family:monospace;letter-spacing:0.02em">${shortId}</span>
-                                    <span style="font-size:0.85rem;font-weight:600;color:#93c5fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px" title="${scannerLabel}">📁 ${scannerLabel}</span>
-                                </div>
-                            </td>
-                            <td>${doc.container_no}</td>
-                            <td style="color:var(--danger-color)">${doc.error_message || 'Validation Failed'}</td>
-                            <td><button class="btn btn-outline">Review (HITL)</button></td>
-                        </tr>
-                    `;
-                });
-            } catch (e) {
-                console.error(e);
-            }
-        }
-        
-        // Folder View Toggle
-        function toggleFolderView(mode) {
-            const container = document.getElementById('folder-list-container');
-            const btnGrid = document.getElementById('btn-grid-view');
-            const btnList = document.getElementById('btn-list-view');
-            
-            if (mode === 'list') {
-                container.classList.add('list-view');
-                btnList.style.background = 'rgba(255,255,255,0.1)';
-                btnList.style.color = 'white';
-                btnList.style.borderRadius = '6px';
-                btnGrid.style.background = 'transparent';
-                btnGrid.style.color = 'var(--text-muted)';
-            } else {
-                container.classList.remove('list-view');
-                btnGrid.style.background = 'rgba(255,255,255,0.1)';
-                btnGrid.style.color = 'white';
-                btnGrid.style.borderRadius = '6px';
-                btnList.style.background = 'transparent';
-                btnList.style.color = 'var(--text-muted)';
-            }
-        }
-
-        async function fetchExplorerData() {
-            try {
-                const res = await fetch(`${API_BASE}/documents`, {
-                    headers: {'Authorization': `Bearer ${TOKEN}`}
-                });
-                const docs = await res.json();
-                
-                const validDocs = docs.filter(d => d.folder_path);
-                const seen = new Set();
-                const uniqueDocs = validDocs.filter(d => {
-                    if (seen.has(d.folder_path)) return false;
-                    seen.add(d.folder_path);
-                    return true;
-                });
-                
-                if (uniqueDocs.length === 0) {
-                    const container = document.getElementById('folder-list-container');
-                    if(container) container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No documents found</div>';
-                    return;
-                }
-                
-                renderFolders(uniqueDocs);
-            } catch (e) {
-                console.error(e);
-                const container = document.getElementById('folder-list-container');
-                if(container) container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Failed to load documents</div>';
-            }
-        }
-
-        function renderFolders(folders) {
-            const container = document.getElementById('folder-list-container');
-            if(!container) return;
-            container.innerHTML = '';
-            
-            folders.forEach((folder, idx) => {
-                const normalizedPath = folder.folder_path.replace(/\\/g, '/');
-                const title = normalizedPath.split('/').pop() || normalizedPath;
-                
-                let gpMatch = title.match(/_GP-(.+?)(?:\/|$)/);
-                let gatePassId = gpMatch ? gpMatch[1] : (folder.gate_pass_no || folder.container_no);
-                gatePassId = String(gatePassId).replace(/^GP-/, '');
-
-                container.innerHTML += `
-                    <div class="folder-card ${idx === 0 ? 'active' : ''}" onclick="selectFolder(this, '${title}', '${gatePassId}')">
-                        <div class="folder-icon-large">📁</div>
-                        <div class="folder-card-title">${gatePassId}</div>
-                        <div class="folder-card-meta">${title.substring(0, 10)}</div>
-                    </div>
-                `;
-            });
-
-            if(folders.length > 0) {
-                const firstFolder = folders[0];
-                const normalizedPath = firstFolder.folder_path.replace(/\\/g, '/');
-                const title = normalizedPath.split('/').pop() || normalizedPath;
-                let gpMatch = title.match(/_GP-(.+?)(?:\/|$)/);
-                let gatePassId = gpMatch ? gpMatch[1] : (firstFolder.gate_pass_no || firstFolder.container_no);
-                gatePassId = String(gatePassId).replace(/^GP-/, '');
-                selectFolder(container.querySelector('.folder-card'), title, gatePassId);
-            }
-        }
-
-        async function selectFolder(el, folderPath, gatePassId) {
-            document.querySelectorAll('.folder-card').forEach(f => f.classList.remove('active'));
-            if(el) el.classList.add('active');
-            
-            const bc = document.getElementById('bc-folder');
-            if(bc) bc.innerText = gatePassId;
-            
-            const docList = document.getElementById('embed-doc-list');
-            if(!docList) return;
-            
-            let pdfsHtml = '';
-            let metadataHtml = '';
-            let indexedDate = '-';
-            let docNo = '-';
-
-            try {
-                const res = await fetch(`${API_BASE}/documents/${folderPath}/files`, {
-                    headers: {'Authorization': `Bearer ${TOKEN}`}
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    pdfsHtml = data.files.map(pdf => `
-                        <div style="background: #000; border: 1px solid #333; border-radius: 4px; padding: 15px; width: 220px; display: flex; flex-direction: column; align-items: center; gap: 12px; box-sizing: border-box;">
-                            <div style="font-size: 3.5rem;">📄</div>
-                            <div style="color: #e2e8f0; font-size: 0.9rem; text-align: center; word-break: break-all; height: 40px; display: flex; align-items: center;">${pdf.name}</div>
-                            <div style="display: flex; gap: 8px; width: 100%;">
-                                <button onclick="window.open('${API_BASE}/documents/${folderPath}/files/${pdf.name}?token=${TOKEN}', '_blank')" style="background: #eab308; color: #000; border: none; padding: 8px 10px; border-radius: 2px; cursor: pointer; font-size: 0.82rem; flex: 1; font-weight: 600;">👁 View</button>
-                                <a href="${API_BASE}/documents/${folderPath}/files/${pdf.name}?token=${TOKEN}&download=true" download="${pdf.name}" style="background: #1e3a5f; color: #e2e8f0; border: 1px solid #2563eb; padding: 8px 10px; border-radius: 2px; cursor: pointer; font-size: 0.82rem; flex: 1; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center; text-align: center; box-sizing: border-box;">⬇ Download</a>
-                            </div>
-                        </div>
-                    `).join('');
-
-                    if (data.metadata) {
-                        const meta = data.metadata;
-                        indexedDate = meta.date_time || meta.Date || meta.date || '-';
-                        docNo = meta.grn_no || '-';
-
-                        const displayFields = [
-                            { key: 'customer', label: 'Customer' },
-                            { key: 'gate_pass_no', label: 'GatePass' },
-                            { key: 'id', label: 'Id', fallbackKey: 'grn_no' },
-                            { key: 'date_time', label: 'DateTime' },
-                            { key: 'grn_no', label: 'GRNNo' }
-                        ];
-
-                        // Strictly display only these 5 fields
-                        for (const field of displayFields) {
-                            let value = meta[field.key] || '';
-                            if (!value && field.fallbackKey) {
-                                value = meta[field.fallbackKey] || '';
-                            }
-                            
-                            // Specific logic for GRNNo to show INBOUND / OUTBOUND based on container_type or raw text
-                            if (field.label === 'GRNNo') {
-                                const typeStr = (meta.container_type || '').toUpperCase() + ' ' + JSON.stringify(meta).toUpperCase();
-                                if (typeStr.includes('INBOUND')) {
-                                    value = 'INBOUND';
-                                } else if (typeStr.includes('OUTBOUND')) {
-                                    value = 'OUTBOUND';
-                                } else {
-                                    value = value || 'INBOUND'; // fallback
-                                }
-                            }
-                            
-                            if (field.label === 'GatePass') {
-                                metadataHtml += `
-                                    <div style="display: flex; align-items: center; gap: 10px;">
-                                        <span style="background: #eab308; color: #000; padding: 3px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; width: 110px; flex-shrink: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${field.label}</span>
-                                        <span style="color: #f8fafc; font-size: 0.85rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${value}">${value}</span>
-                                    </div>
-                                `;
-                            } else {
-                                metadataHtml += `
-                                    <div style="display: flex; align-items: center; gap: 10px;">
-                                        <span style="background: rgba(255, 255, 255, 0.1); color: #cbd5e1; padding: 3px 10px; border-radius: 4px; font-size: 0.75rem; width: 110px; flex-shrink: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${field.label}</span>
-                                        <span style="color: #f8fafc; font-size: 0.85rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${value}">${value}</span>
-                                    </div>
-                                `;
-                            }
-                        }
-                    }
-                }
-            } catch(e) {
-                console.error(e);
-            }
-            if (!pdfsHtml) {
-                pdfsHtml = '<div style="color: #9ca3af; font-size: 0.9rem; padding: 20px;">No PDFs found or failed to load.</div>';
-            }
-            if (!metadataHtml) {
-                metadataHtml = '<div style="color: #9ca3af; font-size: 0.85rem;">No metadata available</div>';
-            }
-            
-            const detailsHtml = `
-                <tr style="border-bottom: 1px solid #333;">
-                    <td style="padding: 15px; vertical-align: top; color: #e2e8f0; font-size: 0.95rem; font-weight: 500;">${docNo}</td>
-                    <td style="padding: 15px; vertical-align: top; color: #94a3b8; font-size: 0.85rem;">
-                        <span style="background: rgba(59, 130, 246, 0.1); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.2); padding: 3px 8px; border-radius: 4px; font-weight: 600;">GRN_LPPL</span>
-                    </td>
-                    <td style="padding: 15px; vertical-align: top;">
-                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px;">
-                            ${metadataHtml}
-                        </div>
-                    </td>
-                    <td style="padding: 15px; vertical-align: top;">
-                        <!-- Wireframe Preview Box -->
-                        <div style="border: 1px solid #4b5563; width: 90px; height: 110px; display: flex; flex-direction: column; background: #000; padding: 4px; box-sizing: border-box; opacity: 0.8;">
-                            <div style="border: 1px solid #4b5563; height: 15px; margin-bottom: 4px;"></div>
-                            <div style="display: flex; gap: 4px; flex: 1; margin-bottom: 4px;">
-                                <div style="border: 1px solid #4b5563; flex: 1;"></div>
-                                <div style="border: 1px solid #4b5563; flex: 1;"></div>
-                            </div>
-                            <div style="border: 1px solid #4b5563; flex: 1.5; margin-bottom: 4px;"></div>
-                            <div style="display: flex; gap: 4px; justify-content: space-around; height: 15px;">
-                                <div style="border: 1px solid #4b5563; border-radius: 50%; width: 15px; height: 15px;"></div>
-                                <div style="border: 1px solid #4b5563; border-radius: 50%; width: 15px; height: 15px;"></div>
-                            </div>
-                        </div>
-                    </td>
-                    <td style="padding: 15px; vertical-align: top; color: #9ca3af; font-size: 0.95rem;">${indexedDate}</td>
-                </tr>
-            `;
-
-
-
-            docList.innerHTML = `
-                <div style="display: flex; flex-direction: column; gap: 20px;">
-                    <!-- Details Table -->
-                    <div style="background: #000; color: #e2e8f0; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; border: 1px solid #333; border-radius: 4px;">
-                        <div style="overflow-x: auto;">
-                            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; background: #000;">
-                                <thead style="background: #111; color: #9ca3af; font-size: 0.8rem; letter-spacing: 0.5px; border-bottom: 1px solid #333;">
-                                    <tr>
-                                        <th style="padding: 15px; font-weight: 600; text-transform: uppercase;">Doc No</th>
-                                        <th style="padding: 15px; font-weight: 600; text-transform: uppercase;">Document Type</th>
-                                        <th style="padding: 15px; font-weight: 600; text-transform: uppercase;">Indexed Data</th>
-                                        <th style="padding: 15px; font-weight: 600; text-transform: uppercase;">Preview</th>
-                                        <th style="padding: 15px; font-weight: 600; text-transform: uppercase;">Indexed Date</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${detailsHtml}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- Available Documents -->
-                    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-                        <h3 style="color: #e2e8f0; font-weight: 500; font-size: 1.1rem; border-bottom: 1px solid #333; padding-bottom: 10px; margin-top: 10px; margin-bottom: 20px;">Available Documents</h3>
-                        <div style="display: flex; gap: 20px; flex-wrap: wrap;">
-                            ${pdfsHtml}
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-
-        function openDocInExplorer(folderPath, gatePassNo, containerNo) {
-            if (!folderPath) {
-                alert('Document is still processing or has no folder path.');
-                return;
-            }
-            
-            const normalizedPath = folderPath.replace(/\\/g, '/');
-            const title = normalizedPath.split('/').pop() || normalizedPath;
-            
-            let gpMatch = title.match(/_GP-(.+?)(?:\/|$)/);
-            let gatePassId = gpMatch ? gpMatch[1] : (gatePassNo || containerNo);
-            gatePassId = String(gatePassId).replace(/^GP-/, '');
-            
-            switchView('explorer');
-            
-            // Find the folder card element if it exists in the DOM to highlight it
-            let targetEl = null;
-            document.querySelectorAll('.folder-card').forEach(card => {
-                const onclickAttr = card.getAttribute('onclick') || '';
-                if (onclickAttr.includes(title)) {
-                    targetEl = card;
-                }
-            });
-            
-            selectFolder(targetEl, title, gatePassId);
-        }
-
-        function renderTable(tbodyId, docs) {
-            const tbody = document.getElementById(tbodyId);
-            tbody.innerHTML = '';
-            
-            docs.forEach(doc => {
-                let statusClass = 'valid';
-                if(doc.status === 'WARNING') statusClass = 'warning';
-                if(doc.status === 'ERROR') statusClass = 'error';
-                
-                let safeFolderPath = (doc.folder_path || '').replace(/\\/g, '\\\\');
-
-                // Scanner-created folder name (e.g. "20226.08.17" = today's date folder)
-                let scannerFolderName = doc.source_folder || doc.gate_pass_no || 'Unknown';
-                
-                tbody.innerHTML += `
-                    <tr>
-                        <td>
-                            <div style="display:flex;flex-direction:column;gap:3px">
-                                <span style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);font-weight:500">📄 Source PDF</span>
-                                <span style="
-                                    display:inline-block;
-                                    background:rgba(99,102,241,0.15);
-                                    border:1px solid rgba(99,102,241,0.4);
-                                    color:#a5b4fc;
-                                    font-size:0.82rem;
-                                    font-weight:600;
-                                    font-family:monospace;
-                                    padding:2px 10px;
-                                    border-radius:20px;
-                                    white-space:nowrap;
-                                    letter-spacing:0.03em;
-                                " title="Scanner folder: ${scannerFolderName}">${scannerFolderName}</span>
-                            </div>
-                        </td>
-                        <td>${doc.container_no}</td>
-                        <td>${doc.gate_pass_no}</td>
-                        <td style="font-weight:600;color:#67e8f9;letter-spacing:0.04em;">${doc.destination_location || '—'}</td>
-                        <td><span class="badge ${statusClass}">${doc.status}</span></td>
-                        <td>
-                            <div style="display:flex;gap:6px;">
-                                <button class="btn btn-outline" onclick="openDocInExplorer('${safeFolderPath}', '${doc.gate_pass_no || ''}', '${doc.container_no || ''}')">View</button>
-                                <button class="btn btn-outline" style="border-color: rgba(239, 68, 68, 0.4); color: #f87171;" onclick="deleteDocument('${doc.id}')">Delete</button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            });
-        }
-        
-        function toggleChat() {
-            const w = document.getElementById('chatWidget');
-            w.style.display = w.style.display === 'flex' ? 'none' : 'flex';
-        }
-
-        async function deleteDocument(id) {
-            if (!id || !confirm(`Are you sure you want to delete this document?`)) return;
-            try {
-                const res = await fetch(`${API_BASE}/documents/${encodeURIComponent(id)}?token=${TOKEN}`, { method: 'DELETE' });
-                if (res.ok) {
-                    fetchDocuments();
-                } else {
-                    const data = await res.json();
-                    alert(`Failed to delete document: ${data.detail || 'Unknown error'}`);
-                }
-            } catch (e) {
-                console.error(e);
-                alert('Error deleting document.');
-            }
-        }
-
-        let analysisChart;
-        function initAnalysisChart() {
-            const ctx = document.getElementById('analysisChart');
-            if(!ctx) return;
-            
-            // Generate some initial fake data for the last 48 hours
-            const labels = Array.from({length: 48}, (_, i) => `-${48-i}h`);
-            const volumeData = Array.from({length: 48}, () => Math.floor(Math.random() * 50) + 20);
-            const successRate = Array.from({length: 48}, () => Math.floor(Math.random() * 10) + 90);
-
-            analysisChart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: 'Volume Processed',
-                            data: volumeData,
-                            borderColor: '#3b82f6',
-                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                            borderWidth: 2,
-                            fill: true,
-                            tension: 0.4,
-                            yAxisID: 'y'
-                        },
-                        {
-                            label: 'Avg Confidence (%)',
-                            data: successRate,
-                            borderColor: '#10b981',
-                            backgroundColor: 'transparent',
-                            borderWidth: 2,
-                            borderDash: [5, 5],
-                            tension: 0.4,
-                            yAxisID: 'y1'
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false,
-                    },
-                    plugins: {
-                        legend: {
-                            labels: { color: '#94a3b8' }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                            ticks: { color: '#94a3b8', maxTicksLimit: 12 }
-                        },
-                        y: {
-                            type: 'linear',
-                            display: true,
-                            position: 'left',
-                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                            ticks: { color: '#94a3b8' },
-                            title: { display: true, text: 'Documents', color: '#94a3b8' }
-                        },
-                        y1: {
-                            type: 'linear',
-                            display: true,
-                            position: 'right',
-                            grid: { drawOnChartArea: false },
-                            ticks: { color: '#10b981' },
-                            min: 50,
-                            max: 100,
-                            title: { display: true, text: 'Confidence %', color: '#10b981' }
-                        }
-                    }
-                }
-            });
-
-            // Simulate real-time updates every 3 seconds
-            setInterval(() => {
-                // Remove oldest data point
-                analysisChart.data.labels.shift();
-                analysisChart.data.datasets[0].data.shift();
-                analysisChart.data.datasets[1].data.shift();
-
-                // Add new data point
-                analysisChart.data.labels.push('Now');
-                analysisChart.data.datasets[0].data.push(Math.floor(Math.random() * 50) + 20);
-                analysisChart.data.datasets[1].data.push(Math.floor(Math.random() * 10) + 90);
-
-                // Re-label to keep "-Xh" format for older points (simplified just setting all but last)
-                for(let i=0; i<47; i++) {
-                    analysisChart.data.labels[i] = `-${48-i}h`;
-                }
-
-                analysisChart.update('none'); // Update without full animation for smoother feel
-                
-                // Update KPI randomly
-                document.getElementById('kpi-docs').innerText = (1.4 + Math.random() * 0.01).toFixed(3) + 'M';
-            }, 3000);
-        }
-
-        // Call init chart when script loads
-        setTimeout(initAnalysisChart, 500);
-        
-        function handleChat(e) {
-            if(e.key === 'Enter') sendChatMessage();
-        }
-        
-        async function sendChatMessage() {
-            const input = document.getElementById('chatInput');
-            const msg = input.value.trim();
-            if(!msg) return;
-            
-            const messages = document.getElementById('chatMessages');
-            messages.innerHTML += `<div class="message user">${msg}</div>`;
-            input.value = '';
-            
-            // Scroll to bottom
-            messages.scrollTop = messages.scrollHeight;
-            
-            try {
-                const res = await fetch(`${API_BASE}/chat`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${TOKEN}`
-                    },
-                    body: JSON.stringify({ message: msg, report_context: window.lastGeneratedReport || null })
-                });
-                const data = await res.json();
-                messages.innerHTML += `<div class="message bot">${data.response || 'Error getting response'}</div>`;
-                messages.scrollTop = messages.scrollHeight;
-            } catch (e) {
-                console.error(e);
-                messages.innerHTML += `<div class="message bot">Sorry, an error occurred communicating with the server.</div>`;
-                messages.scrollTop = messages.scrollHeight;
-            }
-        }
-
-        async function connectScanner() {
-            const connectBtn = document.getElementById('connect-scanner-btn');
-            const title = document.getElementById('scanner-status-title');
-            const desc = document.getElementById('scanner-status-desc');
-            const startBtn = document.getElementById('start-scan-btn');
-            
-            connectBtn.disabled = true;
-            connectBtn.innerText = 'Detecting Hardware...';
-            title.innerText = 'Searching for local devices...';
-            desc.innerText = 'Please ensure the scanner is turned on and connected.';
-            
-            await new Promise(r => setTimeout(r, 2000));
-            
-            connectBtn.style.display = 'none';
-            title.innerText = 'Scanner Connected ✅';
-            title.style.color = 'var(--success-color)';
-            desc.innerText = 'Epson WorkForce Pro (USB) - Ready to scan.';
-            startBtn.style.display = 'inline-block';
-            startBtn.disabled = false;
-        }
-
-        async function startHardwareScan() {
-            const startBtn = document.getElementById('start-scan-btn');
-            const analytics = document.getElementById('scan-analytics');
-            const processingArea = document.getElementById('processing-area');
-            const processingBar = document.getElementById('processing-bar');
-            const processingText = document.getElementById('processing-status-text');
-            const processingPercent = document.getElementById('processing-percent');
-            const statPages = document.getElementById('stat-pages');
-            const statSize = document.getElementById('stat-size');
-            
-            startBtn.disabled = true;
-            startBtn.innerText = 'Scanning...';
-            
-            analytics.style.display = 'grid';
-            processingArea.style.display = 'block';
-            processingBar.style.width = '0%';
-            processingPercent.innerText = '0%';
-            processingBar.style.backgroundColor = 'var(--primary-color)';
-            
-            for(let i=1; i<=4; i++) {
-                const step = document.getElementById(`step-${i}`);
-                step.style.opacity = '0.5';
-                step.querySelector('.step-icon').innerText = '⏳';
-            }
-            
-            // Step 1: Physical Scan
-            document.getElementById('step-1').style.opacity = '1';
-            document.getElementById('step-1').querySelector('.step-icon').innerText = '🔄';
-            processingText.innerText = 'Warming up scanner...';
-            
-            await new Promise(r => setTimeout(r, 1000));
-            processingText.innerText = 'Scanning physical pages...';
-            
-            // Animate pages count
-            let pages = 0;
-            let size = 0.0;
-            let interval = setInterval(() => {
-                pages += 1;
-                size += 1.2;
-                statPages.innerText = pages;
-                statSize.innerText = size.toFixed(1) + ' MB';
-                processingBar.style.width = Math.min(30, (pages / 10) * 30) + '%';
-                processingPercent.innerText = Math.min(30, Math.floor((pages / 10) * 30)) + '%';
-                if(pages >= 8) clearInterval(interval);
-            }, 400);
-            
-            await new Promise(r => setTimeout(r, 4000)); // wait for scan to simulate
-            
-            document.getElementById('step-1').querySelector('.step-icon').innerText = '✅';
-            
-            // Step 2: Upload
-            document.getElementById('step-2').style.opacity = '1';
-            document.getElementById('step-2').querySelector('.step-icon').innerText = '🔄';
-            processingText.innerText = 'Uploading to system...';
-            processingBar.style.width = '50%';
-            processingPercent.innerText = '50%';
-            
-            await new Promise(r => setTimeout(r, 1500));
-            document.getElementById('step-2').querySelector('.step-icon').innerText = '✅';
-            
-            // Step 3: Extract & Validate
-            document.getElementById('step-3').style.opacity = '1';
-            document.getElementById('step-3').querySelector('.step-icon').innerText = '🔄';
-            processingText.innerText = 'Extracting text & Validating...';
-            processingBar.style.width = '80%';
-            processingPercent.innerText = '80%';
-            
-            await new Promise(r => setTimeout(r, 2000));
-            document.getElementById('step-3').querySelector('.step-icon').innerText = '✅';
-            
-            // Step 4: Storage
-            document.getElementById('step-4').style.opacity = '1';
-            document.getElementById('step-4').querySelector('.step-icon').innerText = '🔄';
-            processingText.innerText = 'Saving to Storage...';
-            processingBar.style.width = '95%';
-            processingPercent.innerText = '95%';
-            
-            await new Promise(r => setTimeout(r, 1000));
-            document.getElementById('step-4').querySelector('.step-icon').innerText = '✅';
-            
-            // Finish
-            processingBar.style.width = '100%';
-            processingPercent.innerText = '100%';
-            processingBar.style.backgroundColor = 'var(--success-color)';
-            processingText.innerText = 'Hardware Scan & Processing Complete!';
-            
-            setTimeout(() => {
-                startBtn.innerText = 'Start Another Scan';
-                startBtn.disabled = false;
-                setTimeout(() => {
-                    processingArea.style.display = 'none';
-                    analytics.style.display = 'none';
-                    statPages.innerText = '0';
-                    statSize.innerText = '0.0 MB';
-                }, 4000);
-            }, 1000);
-        }
-
-        // Simulate real-time dashboard updates
-        setInterval(() => {
-            if (document.getElementById('view-main-dashboard').classList.contains('active')) {
-                let totalStr = document.getElementById('kpi-total').innerText.replace(/,/g, '');
-                let total = parseInt(totalStr);
-                let docs = parseInt(document.getElementById('kpi-docs').innerText.replace(/,/g, ''));
-                let folders = parseInt(document.getElementById('kpi-folders').innerText.replace(/,/g, ''));
-                let inProgress = parseInt(document.getElementById('kpi-progress').innerText);
-                
-                // Randomly update numbers
-                if (Math.random() > 0.6) {
-                    let added = Math.floor(Math.random() * 3);
-                    total += added;
-                    folders += added;
-                    docs += added * (Math.floor(Math.random() * 3) + 2); // 2-4 docs per container
-                    
-                    inProgress = Math.max(10, inProgress + Math.floor(Math.random() * 5) - 2);
-                    
-                    document.getElementById('kpi-total').innerText = total.toLocaleString();
-                    document.getElementById('kpi-docs').innerText = docs.toLocaleString();
-                    document.getElementById('kpi-folders').innerText = folders.toLocaleString();
-                    document.getElementById('kpi-progress').innerText = inProgress;
-                    document.getElementById('last-updated').innerText = 'Updated just now';
-                    
-                    setTimeout(() => {
-                        document.getElementById('last-updated').innerText = 'Live updates active';
-                    }, 2000);
-                }
-            }
-        }, 3500);
-
-        // Init
-        fetchDocuments();
-
-        // AI Report Generator Logic
-        async function generateAIReport() {
-            const input = document.getElementById('ai-report-input');
-            const chat = document.getElementById('ai-report-chat');
-            const msg = input.value.trim();
-            if(!msg) return;
-            
-            // User message
-            chat.insertAdjacentHTML('beforeend', `
-                <div style="display: flex; gap: 15px; justify-content: flex-end;">
-                    <div style="background: rgba(59, 130, 246, 0.2); border: 1px solid rgba(59, 130, 246, 0.4); padding: 15px 20px; border-radius: 12px; border-top-right-radius: 0; max-width: 80%;">
-                        ${msg}
-                    </div>
-                    <div style="width: 40px; height: 40px; background: #ccc; border-radius: 50%; overflow: hidden; flex-shrink: 0;">
-                        <img src="https://i.pravatar.cc/100?img=11" alt="User" style="width: 100%; height: 100%; object-fit: cover;">
-                    </div>
-                </div>
-            `);
-            input.value = '';
-            chat.scrollTop = chat.scrollHeight;
-            
-            // Bot generating message
-            const loadingId = 'loading-' + Date.now();
-            chat.insertAdjacentHTML('beforeend', `
-                <div id="${loadingId}" style="display: flex; gap: 15px;">
-                    <div style="width: 40px; height: 40px; background: var(--primary-gradient); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0;">🤖</div>
-                    <div style="background: rgba(255,255,255,0.05); padding: 15px 20px; border-radius: 12px; border-top-left-radius: 0; border: 1px solid rgba(255,255,255,0.1); color: var(--text-muted);">
-                        ✨ Analyzing data and generating your report...
-                    </div>
-                </div>
-            `);
-            chat.scrollTop = chat.scrollHeight;
-            
-            try {
-                const res = await fetch(`${API_BASE}/report`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${TOKEN}`
-                    },
-                    body: JSON.stringify({ prompt: msg })
-                });
-                const data = await res.json();
-                
-                const loader = document.getElementById(loadingId);
-                if(loader) loader.remove();
-                
-                // Format response using marked.js
-                let formattedResponse = 'Error generating report';
-                if (data.response) {
-                    window.lastGeneratedReport = data.response; // Save for chat context
-                    formattedResponse = marked.parse(data.response);
-                }
-                
-                chat.insertAdjacentHTML('beforeend', `
-                    <div style="display: flex; gap: 15px;">
-                        <div style="width: 40px; height: 40px; background: var(--primary-gradient); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0;">🤖</div>
-                        <div style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; border-top-left-radius: 0; max-width: 85%; border: 1px solid rgba(255,255,255,0.1); width: 100%;">
-                            <div class="markdown-report">${formattedResponse}</div>
-                        </div>
-                    </div>
-                `);
-                chat.scrollTop = chat.scrollHeight;
-            } catch (e) {
-                console.error(e);
-                const loader = document.getElementById(loadingId);
-                if(loader) loader.remove();
-                
-                chat.insertAdjacentHTML('beforeend', `
-                    <div style="display: flex; gap: 15px;">
-                        <div style="width: 40px; height: 40px; background: var(--error-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0;">⚠️</div>
-                        <div style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; border-top-left-radius: 0; max-width: 85%; border: 1px solid rgba(255,0,0,0.3); width: 100%;">
-                            <div style="color: var(--error-color); font-size: 0.95rem; line-height: 1.6;">Sorry, an error occurred while communicating with the AI.</div>
-                        </div>
-                    </div>
-                `);
-                chat.scrollTop = chat.scrollHeight;
-            }
-        }
-        function toggleSwitch(element) {
-            const isOff = element.style.background.includes('rgba') || element.style.background.includes('0.1');
-            const circle = element.children[0];
-            if (isOff) {
-                element.style.background = 'var(--success-color)';
-                circle.style.left = 'auto';
-                circle.style.right = '2px';
-                circle.style.background = 'white';
-            } else {
-                element.style.background = 'rgba(255, 255, 255, 0.1)';
-                circle.style.right = 'auto';
-                circle.style.left = '2px';
-                circle.style.background = 'var(--text-muted)';
-            }
-        }
-
-        // Real-time WebSocket connection
-        function initWebSocket() {
-            const ws = new WebSocket(`ws://${window.location.host}/api/v1/ws`);
-            ws.onmessage = (event) => {
-                try {
-                    const msg = JSON.parse(event.data);
-                    if (msg.type === 'DOCUMENT_PROCESSED') {
-                        console.log("New document processed, refreshing data...");
-                        fetchExplorerData();
-                    }
-                } catch(e) { console.error(e); }
-            };
-            ws.onclose = () => {
-                // Reconnect after 5s
-                setTimeout(initWebSocket, 5000);
-            };
-        }
-        initWebSocket();
-        
-        // Auto-refresh every 30 seconds
-        setInterval(() => {
-            fetchDocuments();
-            fetchExceptions();
-            fetchExplorerData();
-        }, 30000);
-        
-        // Initial load
-        fetchDocuments();
-        fetchExceptions();
-    </script>
+    <script src="js/idp-dashboard.js?v=1.5.0"></script>
 </body>
 </html>

@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gate Pass Viewer — EFL Global IDP</title>
+    <link rel="icon" type="image/jpeg" href="logo.jpg">
+    <meta name="description" content="View Gate Pass documents and details from the EFL Global Intelligent Document Processing system.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root, [data-theme="light"] {
+            --canvas:         #ffffff;
+            --bg:             #f8fafc;
+            --surface:        #ffffff;
+            --surface-sub:    #f8fafc;
+            --surface2:       #f1f5f9;
+            --border:         #e2e8f0;
+            --border2:        #cbd5e1;
+            --border-subtle:  #f1f5f9;
+            --primary:        #2563eb;
+            --primary-hover:  #1d4ed8;
+            --primary-glow:   rgba(37,99,235,0.12);
+            --primary-soft:   #eff6ff;
+            --text:           #0f172a;
+            --text-secondary: #334155;
+            --text-dim:       #64748b;
+            --muted:          #64748b;
+            --faint:          #94a3b8;
+            --success:        #059669;
+            --success-bg:     #ecfdf5;
+            --success-border: #a7f3d0;
+            --warning:        #d97706;
+            --warning-bg:     #fffbeb;
+            --warning-border: #fde68a;
+            --danger:         #ef4444;
+            --danger-bg:      #fef2f2;
+            --danger-border:  #fecaca;
+            --purple:         #7c3aed;
+            --purple-bg:      #f5f3ff;
+            --purple-border:  #ddd6fe;
+            --header-bg:      rgba(255, 255, 255, 0.92);
+            --card-hover-border: #93c5fd;
+            --shadow-sm:      0 1px 2px rgba(15, 23, 42, 0.04);
+            --shadow-card:    0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 16px -2px rgba(15, 23, 42, 0.05);
+            --shadow-hover:   0 12px 28px -6px rgba(37, 99, 235, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+            --shadow-modal:   0 25px 60px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(15, 23, 42, 0.05);
+        }
+
+        [data-theme="dark"] {
+            --canvas:         #080b12;
+            --bg:             #080b12;
+            --surface:        #0f1420;
+            --surface-sub:    #131a2a;
+            --surface2:       #161d2e;
+            --border:         rgba(255,255,255,0.08);
+            --border2:        rgba(255,255,255,0.15);
+            --border-subtle:  rgba(255,255,255,0.05);
+            --primary:        #3b82f6;
+            --primary-hover:  #2563eb;
+            --primary-glow:   rgba(59,130,246,0.2);
+            --primary-soft:   rgba(59,130,246,0.12);
+            --text:           #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-dim:       #94a3b8;
+            --muted:          #64748b;
+            --faint:          #475569;
+            --success:        #10b981;
+            --success-bg:     rgba(16,185,129,0.12);
+            --success-border: rgba(16,185,129,0.3);
+            --warning:        #f59e0b;
+            --warning-bg:     rgba(245,158,11,0.12);
+            --warning-border: rgba(245,158,11,0.3);
+            --danger:         #ef4444;
+            --danger-bg:      rgba(239,68,68,0.12);
+            --danger-border:  rgba(239,68,68,0.3);
+            --purple:         #a78bfa;
+            --purple-bg:      rgba(167,139,250,0.12);
+            --purple-border:  rgba(167,139,250,0.3);
+            --header-bg:      rgba(15, 20, 32, 0.88);
+            --card-hover-border: rgba(59,130,246,0.4);
+            --shadow-sm:      0 1px 3px rgba(0, 0, 0, 0.4);
+            --shadow-card:    0 4px 20px rgba(0, 0, 0, 0.35);
+            --shadow-hover:   0 8px 30px rgba(0, 0, 0, 0.5);
+            --shadow-modal:   0 40px 100px rgba(0,0,0,0.7);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse 80% 40% at 50% 0%, rgba(37,99,235,0.035) 0%, transparent 60%),
+                        radial-gradient(ellipse 60% 30% at 85% 95%, rgba(124,58,237,0.025) 0%, transparent 60%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* HEADER */
+        header {
+            position: sticky; top: 0; z-index: 100;
+            background: var(--header-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+            padding: 0 32px; height: 68px;
+            display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+            transition: background 0.25s, border-color 0.25s;
+        }
+        .header-brand { display: flex; align-items: center; gap: 14px; text-decoration: none; }
+        .brand-logo-img {
+            width: 40px; height: 40px; border-radius: 10px; object-fit: contain;
+            background: #ffffff; padding: 3px;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+            flex-shrink: 0;
+            transition: transform 0.2s ease;
+        }
+        .brand-logo-img:hover { transform: scale(1.05); }
+        .brand-title {
+            font-family: 'Outfit', 'Inter', sans-serif;
+            font-size: 1.02rem; font-weight: 700; color: var(--text); letter-spacing: -0.01em;
+        }
+        .brand-title span { color: var(--primary); }
+        .brand-sub { font-size: 0.72rem; color: var(--muted); font-weight: 500; margin-top: 1px; }
+
+        .header-center { display: flex; align-items: center; gap: 10px; }
+        .header-gp { display: flex; align-items: center; gap: 10px; }
+        .gp-label {
+            font-size: 0.72rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+        }
+        .gp-badge {
+            background: var(--primary-soft);
+            border: 1px solid rgba(37,99,235,0.25);
+            color: var(--primary);
+            font-size: 0.88rem; font-weight: 700; padding: 5px 14px; border-radius: 8px;
+            letter-spacing: 0.02em; font-family: ui-monospace, Menlo, Consolas, monospace;
+        }
+
+        .header-actions { display: flex; align-items: center; gap: 10px; }
+        .btn-theme-toggle {
+            width: 36px; height: 36px; border-radius: 9px;
+            background: var(--surface); border: 1px solid var(--border);
+            color: var(--muted); display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.2s ease; box-shadow: var(--shadow-sm);
+            font-size: 1rem;
+        }
+        .btn-theme-toggle:hover {
+            background: var(--surface2); color: var(--text); border-color: var(--border2);
+            transform: translateY(-1px);
+        }
+        .btn-back {
+            display: flex; align-items: center; gap: 6px; padding: 8px 16px;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 9px; color: var(--text-secondary); font-size: 0.82rem; font-weight: 600;
+            cursor: pointer; text-decoration: none; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: var(--shadow-sm);
+        }
+        .btn-back:hover {
+            background: var(--surface2); border-color: var(--border2); color: var(--text);
+            transform: translateY(-1px);
+        }
+
+        /* MAIN */
+        main {
+            flex: 1; position: relative; z-index: 1;
+            padding: 36px 32px 56px; max-width: 1120px; margin: 0 auto; width: 100%;
+        }
+
+        /* LOADING */
+        #state-loading {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 20px; padding: 110px 0;
+        }
+        .spinner-ring {
+            width: 48px; height: 48px;
+            border: 3px solid rgba(37,99,235,0.15); border-top-color: var(--primary);
+            border-radius: 50%; animation: spin 0.85s linear infinite;
+        }
+        .loading-text { color: var(--muted); font-size: 0.95rem; font-weight: 500; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ERROR STATE */
+        #state-error {
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            gap: 16px; padding: 80px 24px; text-align: center;
+        }
+        .error-icon  { font-size: 3.5rem; opacity: 0.7; }
+        .error-title {
+            font-family: 'Outfit', 'Inter', sans-serif;
+            font-size: 1.6rem; font-weight: 800; color: var(--text);
+        }
+        .error-sub   { color: var(--text-dim); font-size: 0.95rem; max-width: 440px; line-height: 1.6; }
+        .error-code  {
+            background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger);
+            font-size: 0.82rem; font-weight: 700; padding: 6px 16px; border-radius: 8px;
+            font-family: ui-monospace, Menlo, Consolas, monospace; margin-top: 4px;
+        }
+
+        /* CONTENT */
+        #state-content { display: none; flex-direction: column; gap: 28px; }
+
+        /* PAGE TITLE */
+        .page-title-row {
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+        }
+        .page-eyebrow {
+            font-size: 0.72rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+            color: var(--primary); margin-bottom: 6px; display: flex; align-items: center; gap: 8px;
+        }
+        .page-eyebrow::before {
+            content: ""; display: inline-block; width: 18px; height: 2px;
+            background: var(--primary); border-radius: 2px;
+        }
+        .page-title    {
+            font-family: 'Outfit', 'Inter', sans-serif;
+            font-size: 2.05rem; font-weight: 800; color: var(--text); letter-spacing: -0.025em;
+        }
+        .page-subtitle { font-size: 0.9rem; color: var(--text-dim); margin-top: 5px; font-weight: 500; }
+
+        /* STATS (KPI) */
+        .stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+        .stat-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+            padding: 22px 24px; display: flex; align-items: center; gap: 18px;
+            box-shadow: var(--shadow-card);
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .stat-card:hover {
+            border-color: rgba(37,99,235,0.3); transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+        .stat-icon {
+            width: 48px; height: 48px; border-radius: 13px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.35rem; flex-shrink: 0;
+        }
+        .stat-icon.blue   { background: var(--primary-soft); border: 1px solid rgba(37,99,235,0.2); color: var(--primary); }
+        .stat-icon.green  { background: var(--success-bg);   border: 1px solid var(--success-border); color: var(--success); }
+        .stat-icon.purple { background: var(--purple-bg);    border: 1px solid var(--purple-border); color: var(--purple); }
+        .stat-num {
+            font-family: 'Outfit', 'Inter', sans-serif;
+            font-size: 1.75rem; font-weight: 800; color: var(--text); line-height: 1.1;
+        }
+        .stat-lbl {
+            font-size: 0.75rem; color: var(--muted); margin-top: 4px; font-weight: 600;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+
+        /* DETAILS CARD */
+        .details-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+            overflow: hidden; box-shadow: var(--shadow-card);
+            transition: border-color 0.25s, box-shadow 0.25s;
+        }
+        .details-card:hover { border-color: rgba(37,99,235,0.25); }
+        .details-card-header {
+            padding: 20px 28px; border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; gap: 14px;
+            background: linear-gradient(90deg, var(--surface-sub) 0%, var(--surface) 100%);
+        }
+        .details-card-icon {
+            width: 40px; height: 40px; background: var(--primary-soft);
+            border: 1px solid rgba(37,99,235,0.25); border-radius: 11px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0;
+        }
+        .details-card-title {
+            font-family: 'Outfit', 'Inter', sans-serif;
+            font-size: 1rem; font-weight: 700; color: var(--text);
+        }
+        .details-card-sub   { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+        .details-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px,1fr)); }
+        /* v1.3.0 per-gate-pass downloads */
+        .details-card-header { flex-wrap: wrap; }
+        .gp-downloads { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+        .gp-dl { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; color: #0f172a; font-weight: 600; font-size: 0.85rem; text-decoration: none; }
+        .gp-dl:hover { border-color: #bfdbfe; background: #eff6ff; }
+        .gp-dl-pdf { background: #2563eb; color: #fff; border-color: #2563eb; }
+        .gp-dl-pdf:hover { background: #1d4ed8; }
+        .detail-cell {
+            padding: 20px 28px; border-right: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);
+            transition: background 0.15s;
+        }
+        .detail-cell:hover { background: var(--surface-sub); }
+        .detail-label {
+            font-size: 0.7rem; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+            color: var(--muted); margin-bottom: 7px;
+        }
+        .detail-value { font-size: 0.95rem; font-weight: 600; color: var(--text); word-break: break-all; }
+
+        /* STATUS PILLS */
+        .status-pill {
+            display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 9999px;
+            font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em;
+            box-shadow: var(--shadow-sm);
+        }
+        .status-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
+        .status-VALID  { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+        .status-VALID::before  { background: var(--success); box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2); }
+        .status-WARNING{ background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
+        .status-WARNING::before{ background: var(--warning); box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2); }
+        .status-ERROR  { background: var(--danger-bg);  color: var(--danger);  border: 1px solid var(--danger-border); }
+        .status-ERROR::before  { background: var(--danger);  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
+        .status-UNKNOWN{ background: var(--surface2);   color: var(--muted);   border: 1px solid var(--border); }
+        .status-UNKNOWN::before{ background: var(--muted); }
+
+        /* SECTION */
+        .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; margin-top: 6px; }
+        .section-title  {
+            font-family: 'Outfit', 'Inter', sans-serif;
+            font-size: 1.15rem; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 10px;
+        }
+        .count-badge {
+            background: var(--surface2); border: 1px solid var(--border); color: var(--text-secondary);
+            font-size: 0.75rem; font-weight: 700; padding: 3px 12px; border-radius: 20px;
+        }
+
+        /* DOC CARDS */
+        .doc-list { display: flex; flex-direction: column; gap: 12px; }
+        .doc-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 15px;
+            padding: 18px 22px; display: flex; align-items: center; gap: 20px;
+            box-shadow: var(--shadow-card);
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .doc-card:hover {
+            border-color: var(--card-hover-border); transform: translateX(3px);
+            box-shadow: var(--shadow-hover);
+        }
+        .doc-card.is-gatepass {
+            border-color: rgba(37,99,235,0.3);
+            background: linear-gradient(90deg, var(--primary-soft) 0%, var(--surface) 35%);
+        }
+        .doc-file-icon {
+            width: 52px; height: 60px;
+            background: linear-gradient(135deg, var(--surface2), #e2e8f0);
+            border: 1px solid var(--border); border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; position: relative;
+            box-shadow: var(--shadow-sm);
+        }
+        [data-theme="dark"] .doc-file-icon {
+            background: linear-gradient(135deg, #1a2035, #222d46);
+        }
+        .doc-file-icon svg { width: 26px; height: 26px; stroke: var(--text-secondary); opacity: 0.85; }
+        .pdf-tag {
+            position: absolute; bottom: -1px; right: -1px;
+            background: var(--danger); color: #fff;
+            font-size: 0.52rem; font-weight: 800; padding: 2px 6px;
+            border-radius: 4px 0 11px 0; letter-spacing: 0.5px;
+        }
+        .doc-info { flex: 1; min-width: 0; }
+        .doc-name {
+            font-weight: 700; font-size: 0.95rem; color: var(--text);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 8px;
+        }
+        .doc-tags { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .tag      { font-size: 0.7rem; font-weight: 700; padding: 3px 10px; border-radius: 20px; letter-spacing: 0.03em; }
+        .tag-type { background: var(--primary-soft); color: var(--primary); border: 1px solid rgba(37,99,235,0.25); }
+        .tag-gp   { background: var(--warning-bg);   color: #b45309;       border: 1px solid var(--warning-border); }
+        .tag-size { background: var(--surface2);     color: var(--muted);  border: 1px solid var(--border); }
+        .doc-actions { display: flex; gap: 10px; flex-shrink: 0; align-items: center; }
+        .btn-view {
+            display: flex; align-items: center; gap: 8px; padding: 9px 20px;
+            background: var(--primary); color: #fff; border: none; border-radius: 10px;
+            font-size: 0.85rem; font-weight: 700; cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 4px 12px rgba(37,99,235,0.25); font-family: inherit;
+        }
+        .btn-view:hover {
+            background: var(--primary-hover); transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(37,99,235,0.4);
+        }
+        .btn-dl {
+            width: 38px; height: 38px; border-radius: 10px;
+            border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            font-size: 1.05rem; transition: all 0.2s; box-shadow: var(--shadow-sm);
+        }
+        .btn-dl:hover {
+            background: var(--primary-soft); color: var(--primary); border-color: rgba(37,99,235,0.3);
+            transform: translateY(-1px);
+        }
+        .docs-empty {
+            background: var(--surface); border: 1px dashed var(--border2);
+            border-radius: 16px; padding: 52px; text-align: center; color: var(--muted);
+            box-shadow: var(--shadow-sm);
+        }
+        .docs-empty .icon { font-size: 2.8rem; opacity: 0.5; margin-bottom: 14px; }
+        .docs-empty p { font-size: 0.9rem; line-height: 1.6; }
+        .error-msg-card {
+            background: var(--danger-bg); border: 1px solid var(--danger-border);
+            border-radius: 14px; padding: 16px 22px;
+            color: var(--danger); font-size: 0.88rem; font-weight: 600;
+            display: none; align-items: center; gap: 12px;
+        }
+
+        /* MODAL */
+        #pdf-modal {
+            display: none; position: fixed; inset: 0; z-index: 1000;
+            background: rgba(15, 23, 42, 0.62); backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            flex-direction: column; align-items: center; justify-content: center; padding: 24px;
+        }
+        #pdf-modal.open { display: flex; }
+        .modal-box {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 20px; width: 100%; max-width: 1100px; height: 92vh;
+            display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: var(--shadow-modal);
+            animation: modalIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.97) translateY(12px); }
+            to   { opacity: 1; transform: scale(1)    translateY(0);    }
+        }
+        .modal-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 24px; border-bottom: 1px solid var(--border);
+            background: var(--surface-sub); flex-shrink: 0;
+        }
+        .modal-title-row  { display: flex; align-items: center; gap: 12px; }
+        .modal-pdf-badge  {
+            background: var(--danger); color: #fff; font-size: 0.65rem; font-weight: 800;
+            padding: 3px 8px; border-radius: 6px; letter-spacing: 0.5px;
+        }
+        .modal-filename {
+            font-family: 'Outfit', 'Inter', sans-serif;
+            font-weight: 700; color: var(--text); font-size: 1rem;
+        }
+        .modal-actions  { display: flex; gap: 10px; }
+        .btn-modal {
+            width: 36px; height: 36px; border-radius: 9px;
+            border: 1px solid var(--border); background: var(--surface);
+            color: var(--muted); cursor: pointer; font-size: 1.05rem;
+            display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+            box-shadow: var(--shadow-sm);
+        }
+        .btn-modal:hover    { background: var(--danger-bg);  color: var(--danger);  border-color: var(--danger-border); }
+        .btn-modal.dl:hover { background: var(--primary-soft); color: var(--primary); border-color: rgba(37,99,235,0.3); }
+        .modal-iframe-wrap  { flex: 1; background: var(--surface2); overflow: hidden; }
+        #pdf-iframe         { width: 100%; height: 100%; border: none; }
+
+        /* FOOTER */
+        footer {
+            position: relative; z-index: 1; border-top: 1px solid var(--border);
+            padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+            background: var(--surface);
+            transition: background 0.25s, border-color 0.25s;
+        }
+        .footer-text { font-size: 0.78rem; color: var(--muted); }
+        .footer-text strong { color: var(--text); font-weight: 600; }
+
+        /* SCROLLBAR */
+        ::-webkit-scrollbar       { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.6); }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            header { padding: 0 18px; height: 62px; }
+            main   { padding: 24px 18px 40px; }
+            .stats-row { grid-template-columns: 1fr; }
+            .details-grid { grid-template-columns: 1fr 1fr; }
+            .page-title { font-size: 1.5rem; }
+            .header-gp  { display: none; }
+            .doc-card   { flex-wrap: wrap; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-brand">
+        <img src="logo.jpg" alt="3PL EFL Global" class="brand-logo-img">
+        <div>
+            <div class="brand-title">EFL <span>Global</span> IDP</div>
+            <div class="brand-sub">Intelligent Document Processing</div>
+        </div>
+    </div>
+    <div class="header-center">
+        <div class="header-gp" id="header-gp" style="display:none;">
+            <span class="gp-label">Gate Pass</span>
+            <span class="gp-badge" id="header-gp-badge">&#8212;</span>
+        </div>
+    </div>
+    <div class="header-actions">
+        <button class="btn-theme-toggle" id="theme-toggle-btn" title="Toggle theme" onclick="window.toggleTheme()">&#9728;&#65039;</button>
+        <a href="javascript:history.back()" class="btn-back">&#8592; Back</a>
+    </div>
+</header>
+
+<main>
+    <div id="state-loading">
+        <div class="spinner-ring"></div>
+        <p class="loading-text">Fetching Gate Pass details&#8230;</p>
+    </div>
+
+    <div id="state-error">
+        <div class="error-icon">&#128269;</div>
+        <h1 class="error-title">Gate Pass Not Found</h1>
+        <p class="error-sub" id="error-message">
+            The Gate Pass you are looking for does not exist in the IDP system, or has not been processed yet.
+        </p>
+        <div class="error-code" id="error-gp-code">&#8212;</div>
+    </div>
+
+    <div id="state-content">
+        <div class="page-title-row">
+            <div>
+                <div class="page-eyebrow">Gate Pass Details</div>
+                <h1 class="page-title" id="page-title">Loading&#8230;</h1>
+                <p class="page-subtitle" id="page-subtitle">&#8212;</p>
+            </div>
+            <div id="status-display"></div>
+        </div>
+
+        <div class="stats-row">
+            <div class="stat-card">
+                <div class="stat-icon blue">&#128196;</div>
+                <div>
+                    <div class="stat-num" id="stat-docs">&#8212;</div>
+                    <div class="stat-lbl">Documents</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon green">&#127974;</div>
+                <div>
+                    <div class="stat-num" id="stat-dest">&#8212;</div>
+                    <div class="stat-lbl">Destination</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon purple">&#128197;</div>
+                <div>
+                    <div class="stat-num" id="stat-date">&#8212;</div>
+                    <div class="stat-lbl">Date</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="details-card">
+            <div class="details-card-header">
+                <div class="details-card-icon">&#128450;</div>
+                <div>
+                    <div class="details-card-title">Gate Pass Information</div>
+                    <div class="details-card-sub">Read from the barcode, QR code &amp; GRN / Delivery Note (OCR)</div>
+                </div>
+                <div class="gp-downloads" id="gp-downloads" style="display:none">
+                    <a class="gp-dl gp-dl-pdf" id="gp-dl-pdf">&#128229; PDF</a>
+                    <a class="gp-dl" id="gp-dl-excel">&#128202; Excel</a>
+                    <a class="gp-dl" id="gp-dl-zip">&#128230; Both</a>
+                </div>
+            </div>
+            <div class="details-grid" id="details-grid"></div>
+        </div>
+
+        <div class="error-msg-card" id="error-msg-card">
+            &#9888;&#65039; <span id="error-msg-text"></span>
+        </div>
+
+        <div>
+            <div class="section-header">
+                <div class="section-title">
+                    &#128193; Documents
+                    <span class="count-badge" id="doc-count-badge">&#8212;</span>
+                </div>
+            </div>
+            <div class="doc-list" id="doc-list"></div>
+        </div>
+    </div>
+</main>
+
+<footer>
+    <div class="footer-text"><strong>EFL Global</strong> &#8212; Intelligent Document Processing Platform</div>
+    <div class="footer-text" id="footer-folder">&#8212;</div>
+</footer>
+
+<div id="pdf-modal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <div class="modal-title-row">
+                <span class="modal-pdf-badge">PDF</span>
+                <span class="modal-filename" id="modal-filename">Document</span>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-modal dl" id="modal-dl-btn" title="Download">&#11015;</button>
+                <button class="btn-modal"    id="modal-close-btn" title="Close">&#10005;</button>
+            </div>
+        </div>
+        <div class="modal-iframe-wrap">
+            <iframe id="pdf-iframe" title="PDF Viewer" allow="fullscreen"></iframe>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    
+    // Base and Token configuration (supports query params or fallback token)
+    var API_BASE  = '/api/v1';
+    var params    = new URLSearchParams(window.location.search);
+    var API_TOKEN = params.get('token') || params.get('api_key') || params.get('key') || localStorage.getItem('efl_idp_token') || 'dummy-jwt-token';
+
+    // Theme Management (White Corporate Background as Default)
+    var savedTheme = localStorage.getItem('gp_viewer_theme');
+    if (params.get('theme')) {
+        savedTheme = params.get('theme');
+    }
+    // Default to 'light' (white background corporate view)
+    var activeTheme = (savedTheme === 'dark') ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', activeTheme);
+    
+    function updateThemeBtn(theme) {
+        var btn = document.getElementById('theme-toggle-btn');
+        if (btn) {
+            btn.innerHTML = (theme === 'dark') ? '&#9728;&#65039;' : '&#127769;';
+            btn.title = (theme === 'dark') ? 'Switch to Clean White View' : 'Switch to Dark Mode';
+        }
+    }
+    updateThemeBtn(activeTheme);
+
+    window.toggleTheme = function() {
+        var current = document.documentElement.getAttribute('data-theme') || 'light';
+        var next = (current === 'light') ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('gp_viewer_theme', next);
+        updateThemeBtn(next);
+    };
+
+    function $(id)     { return document.getElementById(id); }
+    function show(id)  { $(id).style.display = 'flex'; }
+    function hide(id)  { $(id).style.display = 'none'; }
+    function setText(id, t) { $(id).textContent = t; }
+
+    function formatBytes(b) {
+        if (!b) return '\u2014';
+        if (b < 1024)    return b + ' B';
+        if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+        return (b/1048576).toFixed(1) + ' MB';
+    }
+    function formatDate(s) {
+        if (!s) return '\u2014';
+        var d = new Date(s);
+        if (isNaN(d)) return s;
+        return d.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'});
+    }
+    function inferDocType(name) {
+        var n = name.toLowerCase();
+        if (n.indexOf('pod_') === 0) return 'POD (Proof of Delivery)';
+        if (n.includes('gatepass') || n.includes('gate_pass') || n.startsWith('01_')) return 'Gate Pass';
+        if (n.includes('invoice'))  return 'Invoice';
+        if (n.includes('packing'))  return 'Packing List';
+        if (n.includes('customs'))  return 'Customs';
+        if (n.includes('delivery')) return 'Delivery Note';
+        if (n.includes('manifest')) return 'Manifest';
+        return 'Document';
+    }
+
+    var gpParam = (params.get('gp') || params.get('id') || params.get('gatepass') || '').trim();
+
+    // Fallback: If no 'gp=' parameter is found, check if the raw query string itself is the gate pass number (e.g. ?721088 or ?733279)
+    if (!gpParam) {
+        var rawSearch = window.location.search.substring(1).trim();
+        if (rawSearch && rawSearch.indexOf('=') === -1) {
+            gpParam = decodeURIComponent(rawSearch);
+        }
+    }
+
+    if (!gpParam) {
+        hide('state-loading'); show('state-error');
+        setText('error-message', 'No Gate Pass ID was provided. Use ?[GATE_PASS_NUMBER] or ?gp=[NUMBER] in the URL.');
+        setText('error-gp-code', '(no ID parameter)');
+        return;
+    }
+
+    setText('header-gp-badge', gpParam);
+    $('header-gp').style.display = 'flex';
+    document.title = 'Gate Pass ' + gpParam + ' \u2014 EFL Global IDP';
+
+    var currentDlUrl = '';
+
+    function openModal(fileUrl, filename, dlUrl) {
+        $('modal-filename').textContent = filename;
+        $('pdf-iframe').src = fileUrl;
+        currentDlUrl = dlUrl;
+        $('pdf-modal').classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+    function closeModal() {
+        $('pdf-modal').classList.remove('open');
+        $('pdf-iframe').src = '';
+        document.body.style.overflow = '';
+    }
+
+    $('modal-close-btn').addEventListener('click', closeModal);
+    $('pdf-modal').addEventListener('click', function(e) { if (e.target === $('pdf-modal')) closeModal(); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeModal(); });
+    $('modal-dl-btn').addEventListener('click', function() { if (currentDlUrl) window.open(currentDlUrl, '_blank'); });
+
+    function makeCell(label, valHTML) {
+        return '<div class="detail-cell"><div class="detail-label">' + label +
+               '</div><div class="detail-value">' + valHTML + '</div></div>';
+    }
+    function statusPill(s) {
+        var st = (s || 'UNKNOWN').toUpperCase();
+        return '<span class="status-pill status-' + st + '">' + st + '</span>';
+    }
+    function renderDocCard(file, folderName, idx) {
+        var isGP = idx === 0 ||
+                   file.name.toLowerCase().includes('gatepass') ||
+                   file.name.toLowerCase().includes('gate_pass');
+        var docType = inferDocType(file.name);
+        var enc   = encodeURIComponent;
+        var viewUrl = API_BASE + '/documents/' + enc(folderName) + '/files/' + enc(file.name) + '?token=' + enc(API_TOKEN);
+        var dlUrl   = viewUrl + '&download=true';
+
+        return '<div class="doc-card' + (isGP ? ' is-gatepass' : '') + '">' +
+            '<div class="doc-file-icon">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' +
+                '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' +
+                '<polyline points="14 2 14 8 20 8"/>' +
+                '<line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>' +
+              '</svg><span class="pdf-tag">PDF</span>' +
+            '</div>' +
+            '<div class="doc-info">' +
+              '<div class="doc-name" title="' + file.name + '">' + file.name + '</div>' +
+              '<div class="doc-tags">' +
+                '<span class="tag ' + (isGP ? 'tag-gp' : 'tag-type') + '">' + docType + '</span>' +
+                '<span class="tag tag-size">' + formatBytes(file.size) + '</span>' +
+                (isGP ? '<span class="tag tag-gp">&#11088; Primary</span>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="doc-actions">' +
+              '<button class="btn-view" data-view="' + viewUrl + '" data-name="' + file.name + '" data-dl="' + dlUrl + '">' +
+                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">' +
+                  '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>' +
+                  '<circle cx="12" cy="12" r="3"/>' +
+                '</svg>View' +
+              '</button>' +
+              '<button class="btn-dl" data-dl="' + dlUrl + '" title="Download ' + file.name + '">&#11015;</button>' +
+            '</div></div>';
+    }
+
+    function loadGatePass() {
+        fetch(API_BASE + '/gatepass/' + encodeURIComponent(gpParam))
+        .then(function(res) {
+            if (!res.ok) {
+                return res.json().catch(function(){ return {}; }).then(function(err) {
+                    hide('state-loading'); show('state-error');
+                    setText('error-message', err.detail || 'HTTP ' + res.status + ' \u2014 Gate pass not found.');
+                    setText('error-gp-code', gpParam);
+                });
+            }
+            return res.json().then(function(gp) {
+                var meta       = gp.metadata || {};
+                var folderName = gp.folder_name;
+                // folder_key (record id) always resolves server-side; folder_name is display only
+                var folderKey  = gp.folder_key || gp.folder_name;
+
+                var filesP = folderKey
+                    ? fetch(API_BASE + '/documents/' + encodeURIComponent(folderKey) + '/files?token=' + encodeURIComponent(API_TOKEN))
+                        .then(function(r){ return r.ok ? r.json() : {files:[]}; })
+                        .catch(function(){ return {files:[]}; })
+                    : Promise.resolve({files:[]});
+
+                return filesP.then(function(fd) {
+                    var files = fd.files || [];
+
+                    hide('state-loading');
+                    $('state-content').style.display = 'flex';
+
+                    var gpNo = gp.gate_pass_no || gpParam;
+                    setText('page-title',    'Gate Pass ' + gpNo);
+                    setText('page-subtitle', folderName ? 'Folder: ' + folderName : 'Processed by EFL Global IDP');
+                    $('status-display').innerHTML = statusPill(gp.status);
+
+                    setText('stat-docs', (files.length || gp.pdf_count || 0).toString());
+                    setText('stat-dest', meta.destination_location || '\u2014');
+                    var rawDate = meta.date_time || gp.created_at || '';
+                    setText('stat-date', rawDate
+                        ? (rawDate.includes('T') ? formatDate(rawDate) : rawDate.split(' ').slice(0,3).join(' '))
+                        : '\u2014');
+
+                    // v1.3.0: one-click downloads for this gate pass
+                    if (folderKey && gp.gate_pass_no) {
+                        var dlBase = API_BASE + '/gatepass/' + encodeURIComponent(gp.gate_pass_no) + '/download/';
+                        var tq = '?token=' + encodeURIComponent(API_TOKEN);
+                        $('gp-dl-pdf').href   = dlBase + 'pdf' + tq;
+                        $('gp-dl-excel').href = dlBase + 'excel' + tq;
+                        $('gp-dl-zip').href   = dlBase + 'zip' + tq;
+                        $('gp-downloads').style.display = 'flex';
+                    }
+                    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+                    function docDate(iso) {
+                        var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+                        if (!m) return iso || '';
+                        return new Date(Date.UTC(+m[1], +m[2]-1, +m[3])).toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric', timeZone:'UTC'});
+                    }
+                    var mono = 'font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700';
+                    var dir  = gp.doc_direction || meta.doc_direction;
+                    var dtyp = gp.doc_type || meta.doc_type;
+
+                    var cells = [];
+                    cells.push(makeCell('Gate Pass No.',  '<span style="' + mono + ';color:var(--primary)">' + esc(gp.gate_pass_no||'\u2014') + '</span>'));
+                    cells.push(makeCell('Type',           dir ? esc(dir === 'OUT' ? 'OUT (Outbound)' : 'IN (Inbound)') : '\u2014'));
+                    cells.push(makeCell('Document',       dtyp ? esc(dtyp) : '\u2014'));
+                    cells.push(makeCell('GDN / GRN No.',  '<span style="' + mono + '">' + esc(gp.doc_number || meta.doc_number || meta.grn_no || '\u2014') + '</span>'));
+                    cells.push(makeCell('Date',           esc(docDate(gp.doc_date || meta.doc_date)) || '\u2014'));
+                    cells.push(makeCell('Customer',       esc(gp.customer || meta.customer || '\u2014')));
+                    cells.push(makeCell('Vehicle No.',    '<span style="' + mono + '">' + esc(gp.vehicle_no || meta.vehicle_no || '\u2014') + '</span>'));
+                    if (gp.warehouse) {
+                        cells.push(makeCell('Warehouse Hub',  '<span style="font-weight:700;color:var(--primary)">' + esc(gp.warehouse) + '</span>'));
+                    }
+                    cells.push(makeCell('Processed',      formatDate(gp.created_at) || '\u2014'));
+                    cells.push(makeCell('Folder', '<span style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:0.84rem">' + (folderName||'\u2014') + '</span>'));
+                    cells.push(makeCell('Documents', (files.length || gp.pdf_count || 0) + ' file(s)'));
+                    // POD (Proof of Delivery) filed in this gate pass folder as POD_{gp}.pdf
+                    var pods = (meta.pods || []).filter(function(p){ return p && p.file; });
+                    var podFiles = files.filter(function(f){ return /^pod_/i.test(f.name); });
+                    if (pods.length || podFiles.length) {
+                        var podTxt = pods.length
+                            ? pods.map(function(p){ return esc(p.gdn_number || p.file) + (p.pod_date ? ' · ' + esc(docDate(p.pod_date)) : ''); }).join('<br>')
+                            : podFiles.length + ' file(s)';
+                        cells.push(makeCell('POD', '<span style="font-weight:700;color:#15803d">📦 Received ✓</span><br><span style="' + mono + ';font-size:0.8rem">' + podTxt + '</span>'));
+                    }
+                    $('details-grid').innerHTML = cells.join('');
+
+                    if (gp.error_message) {
+                        $('error-msg-card').style.display = 'flex';
+                        setText('error-msg-text', gp.error_message);
+                    }
+                    setText('footer-folder', folderName ? '\ud83d\udcc1 ' + folderName : '');
+
+                    var countBadge = $('doc-count-badge');
+                    var docList    = $('doc-list');
+
+                    if (!files.length) {
+                        countBadge.textContent = '0 files';
+                        docList.innerHTML =
+                            '<div class="docs-empty">' +
+                            '<div class="icon">\ud83d\udcc2</div>' +
+                            '<p>No PDF documents found in this folder.<br>' +
+                            'Documents may still be processing or the folder path is unavailable.</p>' +
+                            '</div>';
+                    } else {
+                        countBadge.textContent = files.length + ' file' + (files.length !== 1 ? 's' : '');
+                        var sorted = files.slice().sort(function(a,b){ return a.name.localeCompare(b.name); });
+                        docList.innerHTML = sorted.map(function(f,i){ return renderDocCard(f, folderKey, i); }).join('');
+
+                        docList.addEventListener('click', function(e) {
+                            var vb = e.target.closest('.btn-view');
+                            var db = e.target.closest('.btn-dl');
+                            if (vb) openModal(vb.dataset.view, vb.dataset.name, vb.dataset.dl);
+                            if (db && db.dataset.dl) window.open(db.dataset.dl, '_blank');
+                        });
+                    }
+                });
+            });
+        })
+        .catch(function(err) {
+            hide('state-loading'); show('state-error');
+            setText('error-message', 'Network error: ' + err.message);
+            setText('error-gp-code', gpParam);
+        });
+    }
+
+    loadGatePass();
+})();
+</script>
+</body>
+</html>
