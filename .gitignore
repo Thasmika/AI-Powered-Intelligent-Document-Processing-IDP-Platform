@@ -17,3 +17,9 @@ Shared_API_Key.md
 
 # Driver POD uploads (driver photos + secret driver link key)
 data/driver_pod_documents/
+
+# Warehouse bat server runtime files (scans, logs and reports on the PCs)
+scanner_log.txt*
+diagnose_report.txt
+warehouse_setup*/scanner_*/**
+!warehouse_setup*/scanner_*/.gitkeep

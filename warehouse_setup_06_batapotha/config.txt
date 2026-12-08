@@ -1,0 +1,18 @@
+# ==============================================================
+#  EFL Global IDP - Warehouse Bat Server configuration
+#  Page 06: Batapotha Logistics  (WH-06-BAT)
+# ==============================================================
+
+# Warehouse identity - DO NOT CHANGE (this decides which dashboard
+# page the scanned documents appear on)
+WAREHOUSE_NAME=Batapotha
+
+# Cloud IDP server
+SERVER_URL=https://idp.efl3plofc.com
+
+# Scanner output folder(s) to watch.
+# Leave all WATCH_DIR lines commented to use the "scanner_input" folder
+# inside this package. To watch the folder another system already uses,
+# remove the '#' and paste the full Windows path. Add one line per folder:
+# WATCH_DIR=C:\OtherSystem\ScannerOutput
+# WATCH_DIR=C:\OtherSystem\ScannerOutput2

@@ -312,7 +312,7 @@
 
 <script>
     // Absolute URL so this page works from ANY external site or iframe
-    const API   = 'http://130.61.243.161:8003/api/v1';
+    const API   = 'https://idp.efl3plofc.com/api/v1';
     const TOKEN = (new URLSearchParams(window.location.search)).get('token') || localStorage.getItem('efl_idp_token') || 'dummy-jwt-token';
     let allFolders   = [];
     let currentFolder = null;
@@ -542,15 +542,20 @@
     });
 
     loadFolders();
+    var wsLive = false, wsFails = 0;
+    // Every 30 s normally; every 10 s while the WebSocket is blocked by the proxy
     setInterval(loadFolders, 30000);
+    setInterval(function() { if (!wsLive && !document.hidden) loadFolders(); }, 10000);
 
     (function initWS() {
         // Always connect to the IDP server, regardless of where this page is hosted
-        var ws = new WebSocket('ws://130.61.243.161:8003/api/v1/ws');
+        var ws;
+        try { ws = new WebSocket('wss://idp.efl3plofc.com/api/v1/ws'); } catch(_) { return; }
+        ws.onopen = function() { wsLive = true; wsFails = 0; };
         ws.onmessage = function(e) {
             try { var m = JSON.parse(e.data); if (m.type === 'DOCUMENT_PROCESSED') loadFolders(); } catch(_) {}
         };
-        ws.onclose = function() { setTimeout(initWS, 5000); };
+        ws.onclose = function() { wsLive = false; wsFails++; setTimeout(initWS, wsFails >= 3 ? 60000 : 5000); };
     })();
 </script>
 </body>

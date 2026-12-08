@@ -87,9 +87,15 @@ C:\EFL_Scanner\
 
 ---
 
-## 🖨️ Step 4: Configure the Kodak Alaris Scanner
+## 🖨️ Step 4: Install and Configure the Kodak Alaris Scanner
 
-Configure your scanner software (Kodak Capture Pro / Kodak Alaris Smart Touch) to save scanned documents as PDF files into the **`scanner_input`** folder.
+If this is a **brand new scanner**, you must install the drivers before plugging it in:
+
+1. **Download the Drivers:** Do NOT plug the scanner's USB cable into the computer yet! Open a web browser and go to the official Kodak Alaris Support page: **[support.alarisworld.com](https://support.alarisworld.com/)**. Search for your exact scanner model number (e.g., "S2060w", "E1030") and download the Windows Full Driver/Software installation package.
+2. **Install the Software:** Run the downloaded installer. Follow the on-screen instructions. The setup wizard will usually tell you exactly when it is time to plug in the scanner.
+3. **Connect the Scanner:** When prompted (or after installation finishes), plug the scanner into the wall, connect the USB cable directly to the PC, and turn the scanner ON.
+
+Once installed (or if the scanner was already installed), configure your scanner software (Kodak Capture Pro / Kodak Alaris Smart Touch) to save scanned documents as PDF files into the **`scanner_input`** folder.
 
 ### For Kodak Capture Pro:
 1. Open **Kodak Capture Pro** software
@@ -123,12 +129,12 @@ Configure your scanner software (Kodak Capture Pro / Kodak Alaris Smart Touch) t
 ==================================================
   EFL Global IDP - Warehouse Scanner
 ==================================================
-  Server : http://130.61.243.161:8003
+  Server : https://idp.efl3plofc.com
   Watch  : C:\EFL_Scanner\scanner_input
   Backup : C:\EFL_Scanner\scanner_uploaded
 ==================================================
 
-  Connecting to http://130.61.243.161:8003 ...
+  Connecting to https://idp.efl3plofc.com ...
   CONNECTED to EFL Global IDP Server
   No pending PDFs found.
 
@@ -155,7 +161,7 @@ Configure your scanner software (Kodak Capture Pro / Kodak Alaris Smart Touch) t
   BACKUP: Moved to scanner_uploaded/
 ```
 
-4. Open your browser and go to: **http://130.61.243.161:8003**
+4. Open your browser and go to: **https://idp.efl3plofc.com**
 5. The new document should appear in the dashboard!
 
 ---
@@ -179,7 +185,7 @@ So the manager doesn't have to manually start the script every morning:
 |---|---|
 | **Morning** | Turn on the PC. The scanner watcher starts automatically (if Step 7 was done). Otherwise double-click `START_SCANNER.bat`. |
 | **During the day** | Scan documents as normal with the Kodak scanner. Each scanned PDF is automatically uploaded to the cloud system within seconds. |
-| **Check progress** | Open **http://130.61.243.161:8003** in any browser on any device to see all processed documents. |
+| **Check progress** | Open **https://idp.efl3plofc.com** in any browser on any device to see all processed documents. |
 | **End of day** | Shut down the PC as usual. No extra steps needed. |
 
 ---
@@ -188,7 +194,7 @@ So the manager doesn't have to manually start the script every morning:
 
 | Problem | Cause | Solution |
 |---|---|---|
-| **"Cannot reach server"** | No internet or server is down | Check the internet connection. Try opening http://130.61.243.161:8003 in a browser. |
+| **"Cannot reach server"** | No internet or server is down | Check the internet connection. Try opening https://idp.efl3plofc.com in a browser. |
 | **Upload keeps retrying** | Temporary internet issue | The script automatically retries every 10 seconds. Just wait. |
 | **PDF not detected** | Scanner not saving to the correct folder | Verify Kodak scanner output is set to `C:\EFL_Scanner\scanner_input\` |
 | **"Python is not recognized"** | Python not in PATH | Reinstall Python and check "Add Python to PATH" |
@@ -226,7 +232,7 @@ C:\EFL_Scanner\
 Anyone on the network can view processed documents by opening this URL in any browser:
 
 ```
-http://130.61.243.161:8003
+https://idp.efl3plofc.com
 ```
 
 The dashboard shows:

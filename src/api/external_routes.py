@@ -28,6 +28,18 @@ from src.api.routes import (
     _apply_filters, _record_to_dict, _current_month, get_warehouses_summary,
 )
 from src.warehouses import WAREHOUSES, resolve_filter
+from src.config import settings
+
+
+def _public_url(request: Request, name: str, **params) -> str:
+    """Absolute link for a route, on the public address (PUBLIC_BASE_URL) when it is set.
+
+    Behind the HTTPS proxy the app may only see http://, so the configured
+    public address is used to build links handed to other systems."""
+    base = (settings.PUBLIC_BASE_URL or "").rstrip("/")
+    if not base:
+        return str(request.url_for(name, **params))
+    return base + str(request.app.url_path_for(name, **params))
 
 external_router = APIRouter(prefix="/external", tags=["External API (API key)"])
 admin_router = APIRouter(prefix="/auth/api-keys", tags=["API Key Management"])
@@ -76,7 +88,7 @@ def external_gatepass_details(gate_pass_no: str, request: Request,
         "document": {
             "available": has_pdf,
             # Call with the same X-API-Key header
-            "url": str(request.url_for("external_gatepass_document", gate_pass_no=gp)) if has_pdf else None,
+            "url": _public_url(request, "external_gatepass_document", gate_pass_no=gp) if has_pdf else None,
         },
     }
 
@@ -167,8 +179,8 @@ def external_search_gatepasses(
                               "doc_type", "doc_number", "doc_date", "customer", "vehicle_no", "po_numbers")
         } | {
             "processed_at": d["created_at"],
-            "details_url": str(request.url_for("external_gatepass_details", gate_pass_no=gp)),
-            "document_url": str(request.url_for("external_gatepass_document", gate_pass_no=gp))
+            "details_url": _public_url(request, "external_gatepass_details", gate_pass_no=gp),
+            "document_url": _public_url(request, "external_gatepass_document", gate_pass_no=gp)
                             if r.folder_path else None,
         })
     return {

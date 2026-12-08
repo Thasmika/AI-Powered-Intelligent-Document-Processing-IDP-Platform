@@ -1,5 +1,5 @@
 """
-EFL Global IDP -- Multi-Warehouse Bat Server (Scanner Watcher v1.5.0)
+EFL Global IDP -- Multi-Warehouse Bat Server (Scanner Watcher v1.5.3)
 ====================================================================
 Watches the scanner output folder(s) and uploads every new PDF to the
 cloud IDP server tagged with the warehouse (WAREHOUSE_NAME in config.txt).
@@ -20,13 +20,44 @@ v1.5.0 Key Fixes & Reliability Upgrades:
      to be uploaded within 3 seconds.
   5. 24/7 Self-Healing:
      Automatic infinite reconnect and recovery if the network or listener restarts.
+
+v1.5.2 (Batapotha stall fix):
+  * A single bad PDF can no longer block the whole queue. Previously any
+    server error made upload_with_retry() loop forever on that one file, so
+    every later scan sat in scanner_input and nothing reached the portal.
+    Now: permanent rejections (400/413/415/422) go to scanner_failed/,
+    temporary errors are retried on the next sweep while other files continue.
+  * Files whose PDF trailer check never passes (no %%EOF, PyMuPDF can't open)
+    are uploaded anyway once unlocked and size-stable for 2 minutes, instead
+    of being skipped forever.
+  * The poller no longer waits 35 s per not-ready file on every sweep.
+  * Watchdog thread and poller can no longer upload the same file twice.
+  * Everything printed is also written, with timestamps, to scanner_log.txt.
+  * 24/7 hardening: disables console QuickEdit (a mouse click in the black
+    window used to freeze the watcher until Enter was pressed), keeps Windows
+    from sleeping while the watcher runs, and rebuilds the HTTP connection
+    after network errors so long idle gaps between scan batches are safe.
+
+v1.5.3 (rolled out to all 7 warehouses):
+  * Locked-file fix: a scan that another program keeps open (e.g. the second
+    company's software reading the same scanner folder) used to look "still
+    being written" forever and was never uploaded. Now, once its size has not
+    changed for 2 minutes and it is a complete PDF (%PDF ... %%EOF), it is
+    copied and uploaded anyway.
+  * A file the server rejected is no longer re-sent every 3 seconds forever
+    (its copy in scanner_failed is now checked before uploading again).
+  * One shared version string (WATCHER_VERSION) in the banner.
 """
+
+WATCHER_VERSION = "1.5.3"
 
 import time
 import os
 import sys
 import shutil
 import traceback
+import threading
+from datetime import datetime
 import requests
 from pathlib import Path
 
@@ -38,16 +69,67 @@ except Exception:
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+LOG_PATH = os.path.join(BASE_DIR, "scanner_log.txt")
+LOG_MAX_BYTES = 5 * 1024 * 1024
+
+
+class _TimestampTee:
+    """Mirrors console output into scanner_log.txt with a timestamp per line."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._at_line_start = True
+        self._lock = threading.Lock()
+
+    def write(self, text):
+        try:
+            self._stream.write(text)
+        except Exception:
+            pass
+        try:
+            with self._lock:
+                if os.path.exists(LOG_PATH) and os.path.getsize(LOG_PATH) > LOG_MAX_BYTES:
+                    old = LOG_PATH + ".old"
+                    if os.path.exists(old):
+                        os.remove(old)
+                    os.rename(LOG_PATH, old)
+                out = []
+                for chunk in text.splitlines(keepends=True):
+                    if self._at_line_start and chunk.strip():
+                        out.append(datetime.now().strftime("[%Y-%m-%d %H:%M:%S] "))
+                    out.append(chunk)
+                    self._at_line_start = chunk.endswith("\n")
+                with open(LOG_PATH, "a", encoding="utf-8", errors="replace") as f:
+                    f.write("".join(out))
+        except Exception:
+            pass
+        return len(text)
+
+    def flush(self):
+        try:
+            self._stream.flush()
+        except Exception:
+            pass
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+if not isinstance(sys.stdout, _TimestampTee):
+    sys.stdout = _TimestampTee(sys.stdout)
+    sys.stderr = _TimestampTee(sys.stderr)
+
 # -----------------------------------------------------------------------
 # CONFIGURATION
 # -----------------------------------------------------------------------
 
-DEFAULT_SERVER_URL = "http://130.61.243.161:8003"
+DEFAULT_SERVER_URL = "https://idp.efl3plofc.com"
 
 # Staging folders that must NEVER be watched (prevents infinite upload loops)
 _STAGING_FOLDER_NAMES = {
     "scanner_pending",
     "scanner_uploaded",
+    "scanner_failed",
     "__pycache__",
 }
 
@@ -90,13 +172,16 @@ SERVER_URL = os.getenv("IDP_SERVER_URL", CONFIG.get("SERVER_URL", DEFAULT_SERVER
 
 PENDING_DIR = os.getenv("IDP_PENDING_DIR", os.path.join(BASE_DIR, "scanner_pending"))
 UPLOADED_DIR = os.getenv("IDP_UPLOADED_DIR", os.path.join(BASE_DIR, "scanner_uploaded"))
+FAILED_DIR = os.getenv("IDP_FAILED_DIR", os.path.join(BASE_DIR, "scanner_failed"))
 
 Path(PENDING_DIR).mkdir(parents=True, exist_ok=True)
 Path(UPLOADED_DIR).mkdir(parents=True, exist_ok=True)
+Path(FAILED_DIR).mkdir(parents=True, exist_ok=True)
 
 _STAGING_ABSOLUTE_PATHS = {
     os.path.normcase(os.path.abspath(PENDING_DIR)),
     os.path.normcase(os.path.abspath(UPLOADED_DIR)),
+    os.path.normcase(os.path.abspath(FAILED_DIR)),
 }
 for _n in _STAGING_FOLDER_NAMES:
     _STAGING_ABSOLUTE_PATHS.add(
@@ -234,6 +319,48 @@ PING_ENDPOINT   = f"{SERVER_URL}/api/v1/ping"
 SESSION = requests.Session()
 
 
+def _reset_session():
+    """Drop stale keep-alive connections (e.g. after hours of no scanning)."""
+    global SESSION
+    try:
+        SESSION.close()
+    except Exception:
+        pass
+    SESSION = requests.Session()
+
+
+def _harden_windows_console():
+    """
+    1. Turn off QuickEdit: clicking/selecting in a cmd window pauses the program
+       until a key is pressed - the classic 'bat server suddenly stopped' cause.
+    2. Ask Windows not to sleep while the watcher is running (screen may still
+       turn off; scanning PC stays awake).
+    """
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        STD_INPUT_HANDLE = -10
+        ENABLE_QUICK_EDIT_MODE = 0x0040
+        ENABLE_EXTENDED_FLAGS = 0x0080
+        h = k32.GetStdHandle(STD_INPUT_HANDLE)
+        mode = ctypes.c_uint32()
+        if k32.GetConsoleMode(h, ctypes.byref(mode)):
+            k32.SetConsoleMode(h, (mode.value & ~ENABLE_QUICK_EDIT_MODE) | ENABLE_EXTENDED_FLAGS)
+            print("[Watcher] Console QuickEdit disabled (clicking the window will not pause it).")
+    except Exception as e:
+        print(f"[Watcher] Could not change console mode: {e}")
+    try:
+        import ctypes
+        ES_CONTINUOUS = 0x80000000
+        ES_SYSTEM_REQUIRED = 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+        print("[Watcher] Windows sleep blocked while the watcher runs.")
+    except Exception as e:
+        print(f"[Watcher] Could not block sleep: {e}")
+
+
 # -----------------------------------------------------------------------
 # HELPERS
 # -----------------------------------------------------------------------
@@ -250,14 +377,57 @@ def check_server_connection():
         return False
     except requests.exceptions.ConnectionError:
         print(f"[Watcher] Cannot reach server at {SERVER_URL}")
+        _reset_session()
         return False
     except Exception as e:
         print(f"[Watcher] Connection error: {e}")
         return False
 
 
+# Upload outcomes
+UPLOAD_OK = "ok"          # accepted (200) or already queued on server (409)
+UPLOAD_RETRY = "retry"    # network / server-side problem -> try again later
+UPLOAD_REJECTED = "rejected"  # server says this file itself is bad -> park it
+
+# HTTP codes that mean "this particular file will never be accepted"
+_PERMANENT_REJECT_CODES = {400, 413, 415, 422}
+
+# Back-off for files the server could not take yet (no sleeping, no blocking):
+# 10s, 20s, 40s, then every 60s until it goes through.
+_NEXT_TRY = {}   # normcase(path) -> (next_try_time, failures)
+_BACKOFF_MAX = 60
+
+
+def _due_for_retry(pdf_path) -> bool:
+    entry = _NEXT_TRY.get(os.path.normcase(str(pdf_path)))
+    return entry is None or time.time() >= entry[0]
+_IN_FLIGHT = set()
+_IN_FLIGHT_LOCK = threading.Lock()
+
+# Serialises "copy to pending + upload" so the watchdog thread and the
+# 3-second poller can never both pick up the same new scan.
+_PROCESS_LOCK = threading.Lock()
+
+
+def _copy_and_upload(file_path: Path) -> None:
+    """Copy a ready scan from the watch folder to pending and upload it - once."""
+    pending_dir = Path(PENDING_DIR)
+    uploaded_dir = Path(UPLOADED_DIR)
+    with _PROCESS_LOCK:
+        # Re-check inside the lock: the other thread may have just handled it.
+        if not file_path.exists() or not _should_process_file(file_path, pending_dir, uploaded_dir):
+            return
+        pending_file = pending_dir / file_path.name
+        try:
+            shutil.copy2(str(file_path), str(pending_file))
+        except Exception as e:
+            print(f"[Scanner] Error copying '{file_path.name}' to pending: {e}")
+            return
+        upload_with_retry(pending_file)
+
+
 def upload_pdf(pdf_path):
-    """Upload a single PDF to the cloud server. Returns True on success."""
+    """Upload a single PDF to the cloud server. Returns UPLOAD_OK / UPLOAD_RETRY / UPLOAD_REJECTED."""
     file_name = pdf_path.name
     file_size_mb = pdf_path.stat().st_size / (1024 * 1024)
     print(f"\n[Upload] [{WAREHOUSE_NAME}] Uploading '{file_name}' ({file_size_mb:.2f} MB) ...")
@@ -267,47 +437,118 @@ def upload_pdf(pdf_path):
             params = {"token": API_TOKEN, "warehouse": WAREHOUSE_NAME}
             response = SESSION.post(UPLOAD_ENDPOINT, files=files, params=params, timeout=180)
         if response.status_code == 200:
-            result = response.json()
+            try:
+                result = response.json()
+            except Exception:
+                result = {}
             print(f"[Upload] SUCCESS: {result.get('message', 'OK')} (warehouse: {result.get('warehouse', WAREHOUSE_NAME)})")
-            return True
-        elif response.status_code == 409:
-            print("[Upload] Already processed or in-flight. OK.")
-            return True
+            return UPLOAD_OK
+        if response.status_code == 409:
+            print("[Upload] Already processed or in-flight on the server. OK.")
+            return UPLOAD_OK
+        body = (response.text or "")[:300]
+        if response.status_code in _PERMANENT_REJECT_CODES:
+            print(f"[Upload] REJECTED by server (HTTP {response.status_code}): {body}")
+            return UPLOAD_REJECTED
+        if response.status_code in (401, 403):
+            print(f"[Upload] AUTH problem (HTTP {response.status_code}) - check API_TOKEN in config.txt: {body}")
+        elif response.status_code == 404:
+            print(f"[Upload] Endpoint not found (HTTP 404) - check SERVER_URL in config.txt: {UPLOAD_ENDPOINT}")
         else:
-            print(f"[Upload] Server error (HTTP {response.status_code}): {response.text}")
-            return False
+            print(f"[Upload] Server error (HTTP {response.status_code}): {body}")
+        return UPLOAD_RETRY
     except requests.exceptions.ConnectionError:
-        print("[Upload] Cannot connect to server. Will retry...")
-        return False
+        print(f"[Upload] Cannot connect to server {SERVER_URL}. Will retry...")
+        _reset_session()
+        return UPLOAD_RETRY
     except requests.exceptions.Timeout:
         print("[Upload] Upload timed out (180s). Will retry...")
-        return False
+        _reset_session()
+        return UPLOAD_RETRY
     except Exception as e:
-        print(f"[Upload] Unexpected upload error: {e}")
-        return False
+        print(f"[Upload] Unexpected upload error: {type(e).__name__}: {e}")
+        return UPLOAD_RETRY
+
+
+def _move_to(pdf_path, folder, label):
+    try:
+        target_dir = Path(folder)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        dest = target_dir / pdf_path.name
+        if dest.exists():
+            dest.unlink()
+        shutil.move(str(pdf_path), str(dest))
+        print(f"[{label}] Moved to {target_dir.name}: {dest.name}")
+    except Exception as e:
+        print(f"[{label}] Could not move '{pdf_path.name}' to {folder}: {e}")
 
 
 def upload_with_retry(pdf_path):
-    """Upload a PDF with automatic infinite retry."""
-    attempt = 0
-    while True:
-        attempt += 1
-        if attempt > 1:
-            print(f"[Retry] Attempt {attempt} for '{pdf_path.name}' ...")
-        if upload_pdf(pdf_path):
-            try:
-                uploaded_dir = Path(UPLOADED_DIR)
-                uploaded_dir.mkdir(parents=True, exist_ok=True)
-                dest = uploaded_dir / pdf_path.name
-                if dest.exists():
-                    dest.unlink()
-                shutil.move(str(pdf_path), str(dest))
-                print(f"[Backup] Archived: {dest.name}")
-            except Exception as e:
-                print(f"[Backup] Could not move file to backup: {e}")
-            return
-        print(f"[Retry] Waiting {RETRY_DELAY}s before next attempt...")
-        time.sleep(RETRY_DELAY)
+    """
+    One upload attempt for a file in scanner_pending - never sleeps, so a file
+    the server can't take right now never holds up the other scans.
+      OK       -> scanner_uploaded
+      REJECTED -> scanner_failed
+      RETRY    -> stays in scanner_pending, retried after a back-off
+    Returns True when uploaded.
+    """
+    key = os.path.normcase(str(pdf_path))
+    with _IN_FLIGHT_LOCK:
+        if key in _IN_FLIGHT:
+            return False
+        _IN_FLIGHT.add(key)
+    try:
+        if not pdf_path.exists():
+            return False
+        failures = _NEXT_TRY.get(key, (0, 0))[1]
+        if failures:
+            print(f"[Retry] Attempt {failures + 1} for '{pdf_path.name}' ...")
+        outcome = upload_pdf(pdf_path)
+        if outcome == UPLOAD_OK:
+            _NEXT_TRY.pop(key, None)
+            _move_to(pdf_path, UPLOADED_DIR, "Backup")
+            return True
+        if outcome == UPLOAD_REJECTED:
+            _NEXT_TRY.pop(key, None)
+            _move_to(pdf_path, FAILED_DIR, "Failed")
+            print(f"[Failed] '{pdf_path.name}' parked in scanner_failed - other scans continue.")
+            return False
+        failures += 1
+        wait = min(_BACKOFF_MAX, RETRY_DELAY * (2 ** (failures - 1)))
+        _NEXT_TRY[key] = (time.time() + wait, failures)
+        print(f"[Retry] '{pdf_path.name}' kept in scanner_pending; next try in {wait}s. Other scans continue.")
+        return False
+    finally:
+        with _IN_FLIGHT_LOCK:
+            _IN_FLIGHT.discard(key)
+
+
+# path -> (size, first time seen unlocked at that size)
+_STABLE_SINCE = {}
+FORCE_READY_AFTER_SECONDS = 120
+
+
+def _stable_long_enough(file_path: Path, size: int) -> bool:
+    """True once the file has been unlocked with an unchanged size for FORCE_READY_AFTER_SECONDS."""
+    key = os.path.normcase(str(file_path))
+    now = time.time()
+    prev = _STABLE_SINCE.get(key)
+    if prev is None or prev[0] != size:
+        _STABLE_SINCE[key] = (size, now)
+        return False
+    return (now - prev[1]) >= FORCE_READY_AFTER_SECONDS
+
+
+def _looks_complete_pdf(file_path: Path, size: int) -> bool:
+    """True if the file can be read and has a PDF header and an %%EOF trailer."""
+    try:
+        with open(file_path, "rb") as f:
+            if b"%PDF" not in f.read(1024):
+                return False
+            f.seek(max(0, size - 65536))
+            return b"%%EOF" in f.read()
+    except Exception:
+        return False
 
 
 def wait_for_file_ready(file_path: Path, timeout: int = 35) -> bool:
@@ -344,7 +585,13 @@ def wait_for_file_ready(file_path: Path, timeout: int = 35) -> bool:
                 stable_count = 0
 
             if is_locked:
-                # Scanner is actively feeding/scanning pages
+                # Usually the scanner is still feeding pages. But another program
+                # may simply keep the finished file open; then upload it anyway
+                # once its size has been frozen for 2 minutes and it is a full PDF.
+                if _stable_long_enough(file_path, current_size) and _looks_complete_pdf(file_path, current_size):
+                    print(f"[Scanner] '{file_path.name}' is held open by another program but complete - uploading.")
+                    _STABLE_SINCE.pop(os.path.normcase(str(file_path)), None)
+                    return True
                 time.sleep(1)
                 continue
 
@@ -357,15 +604,19 @@ def wait_for_file_ready(file_path: Path, timeout: int = 35) -> bool:
 
             # Step 3: Require size to be stable for at least 3 checks
             if stable_count >= 3:
+                long_stable = _stable_long_enough(file_path, current_size)
                 # Step 4: Verify PDF integrity
                 with open(file_path, "rb") as f:
-                    header = f.read(5)
-                    if not header.startswith(b"%PDF"):
+                    header = f.read(1024)
+                    if b"%PDF" not in header:
+                        if long_stable:
+                            print(f"[Scanner] '{file_path.name}' has no PDF header - uploading anyway after 2 min stable.")
+                            return True
                         time.sleep(1)
                         continue
-                    f.seek(max(0, current_size - 4096))
+                    f.seek(max(0, current_size - 65536))
                     tail = f.read()
-                    if b"%%EOF" not in tail:
+                    if b"%%EOF" not in tail and not long_stable:
                         time.sleep(1)
                         continue
 
@@ -381,9 +632,11 @@ def wait_for_file_ready(file_path: Path, timeout: int = 35) -> bool:
                 except ImportError:
                     pass
                 except Exception:
-                    time.sleep(1)
-                    continue
+                    if not long_stable:
+                        time.sleep(1)
+                        continue
 
+                _STABLE_SINCE.pop(os.path.normcase(str(file_path)), None)
                 return True
 
         except Exception:
@@ -405,6 +658,16 @@ def _should_process_file(file_path: Path, pending_dir: Path, uploaded_dir: Path)
 
     if pending_file.exists():
         return False
+
+    # Already rejected by the server: don't resend the same file every sweep.
+    # (A re-scan that is a different size is tried again.)
+    failed_file = Path(FAILED_DIR) / name
+    if failed_file.exists():
+        try:
+            if file_path.stat().st_size == failed_file.stat().st_size:
+                return False
+        except Exception:
+            return False
 
     if uploaded_file.exists():
         try:
@@ -431,12 +694,14 @@ def scan_existing_files():
         uploaded_path = Path(UPLOADED_DIR)
 
         # 1. Process pending folder first
-        pending_files = sorted(pending_path.glob("*.pdf"))
+        pending_files = [p for p in sorted(pending_path.glob("*.pdf")) if _due_for_retry(p)]
         if pending_files:
             print(f"[Sweep] Found {len(pending_files)} pending PDF(s). Uploading...")
             for pdf_path in pending_files:
                 try:
-                    upload_with_retry(pdf_path)
+                    with _PROCESS_LOCK:
+                        if pdf_path.exists():
+                            upload_with_retry(pdf_path)
                 except Exception as e:
                     print(f"[Sweep] Error uploading {pdf_path.name}: {e}")
 
@@ -455,18 +720,11 @@ def scan_existing_files():
                         continue
 
                     print(f"\n[Scanner] Processing scanned document: {pdf_path.name}")
-                    if not wait_for_file_ready(pdf_path):
+                    if not wait_for_file_ready(pdf_path, timeout=8):
                         print(f"[Scanner] Document {pdf_path.name} not stabilized yet. Will check next cycle.")
                         continue
 
-                    pending_file = pending_path / pdf_path.name
-                    try:
-                        shutil.copy2(str(pdf_path), str(pending_file))
-                    except Exception as e:
-                        print(f"[Scanner] Error copying file to pending: {e}")
-                        continue
-
-                    upload_with_retry(pending_file)
+                    _copy_and_upload(pdf_path)
 
             except Exception as e:
                 print(f"[Sweep] Error sweeping {watch_dir}: {e}")
@@ -513,9 +771,7 @@ if HAS_WATCHDOG:
                     print(f"[Scanner] Document {file_path.name} not ready yet. Poller will handle.")
                     return
 
-                pending_file = pending_dir / file_path.name
-                shutil.copy2(str(file_path), str(pending_file))
-                upload_with_retry(pending_file)
+                _copy_and_upload(file_path)
 
             except Exception as e:
                 print(f"[Scanner] Event handling error: {e}")
@@ -540,7 +796,7 @@ def _run_watcher_once():
 
     print()
     print("=" * 60)
-    print("  EFL Global IDP -- Warehouse Bat Server v1.5.0")
+    print(f"  EFL Global IDP -- Warehouse Bat Server v{WATCHER_VERSION}")
     print("=" * 60)
     print(f"  Warehouse : {WAREHOUSE_NAME or '(not set -> General)'}")
     print(f"  Server    : {SERVER_URL}")
@@ -548,6 +804,8 @@ def _run_watcher_once():
         print(f"  Watch Dir : {wd}")
     print(f"  Pending   : {PENDING_DIR}")
     print(f"  Backup    : {UPLOADED_DIR}")
+    print(f"  Failed    : {FAILED_DIR}")
+    print(f"  Log file  : {LOG_PATH}")
     print("=" * 60)
     print()
 
@@ -582,10 +840,21 @@ def _run_watcher_once():
     print("[Watcher] 24/7 Scanner Monitor ready. Feed documents to test.")
     print("-" * 60)
 
+    last_heartbeat = time.time()
     try:
         while True:
             # High-frequency 3-second polling sweep guarantees no dropped scans
             time.sleep(3)
+
+            if time.time() - last_heartbeat >= 300:
+                last_heartbeat = time.time()
+                try:
+                    n_pending = len(list(Path(PENDING_DIR).glob("*.pdf")))
+                    n_failed = len(list(Path(FAILED_DIR).glob("*.pdf")))
+                except Exception:
+                    n_pending = n_failed = -1
+                print(f"[Heartbeat] Alive. pending={n_pending} failed={n_failed}")
+                check_server_connection()
 
             # Check health of watchdog background threads
             if observer is not None:
@@ -618,6 +887,7 @@ def _run_watcher_once():
 
 def start_watcher():
     """24/7 auto-restarting entry point."""
+    _harden_windows_console()
     while True:
         try:
             _run_watcher_once()

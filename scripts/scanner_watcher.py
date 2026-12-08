@@ -46,7 +46,7 @@ from watchdog.events import FileSystemEventHandler
 # The URL of your hosted IDP system (change IP/port if different)
 SERVER_URL = os.getenv(
     "IDP_SERVER_URL",
-    "http://130.61.243.161:8003"
+    "https://idp.efl3plofc.com"
 )
 
 # The local folder where the Kodak scanner saves PDFs

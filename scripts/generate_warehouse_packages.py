@@ -24,8 +24,37 @@ sys.path.insert(0, str(ROOT))
 
 from src.warehouses import WAREHOUSES  # noqa: E402
 
-SERVER_URL = "http://130.61.243.161:8003"
+SERVER_URL = "https://idp.efl3plofc.com"
 WATCHER_SRC = ROOT / "scripts" / "warehouse_scanner_watcher.py"
+
+
+def _watcher_version() -> str:
+    for line in WATCHER_SRC.read_text(encoding="utf-8").splitlines():
+        if line.startswith("WATCHER_VERSION"):
+            return line.split("=", 1)[1].strip().strip('"\'')
+    return "?"
+
+
+WATCHER_VERSION = _watcher_version()
+
+# Finds a real Python. `where python` alone is not enough: on many PCs it finds the
+# Microsoft Store stub (WindowsApps\\python.exe), which is not Python at all.
+# Prefers a Python that already has requests + watchdog, so no internet is needed.
+FIND_PYTHON = r"""REM ---- Find a working Python (skips the fake Microsoft Store alias) ----
+set "PY="
+py -3 -c "import requests, watchdog" >nul 2>nul && set "PY=py -3"
+if not defined PY python -c "import requests, watchdog" >nul 2>nul && set "PY=python"
+if not defined PY python3 -c "import requests, watchdog" >nul 2>nul && set "PY=python3"
+if not defined PY py -3 --version >nul 2>nul && set "PY=py -3"
+if not defined PY python --version >nul 2>nul && set "PY=python"
+if not defined PY python3 --version >nul 2>nul && set "PY=python3"
+if not defined PY (
+    echo [ERROR] Python is not installed or not found on PATH.
+    echo         Install Python 3.10+ from https://www.python.org/downloads/
+    echo         and tick "Add python.exe to PATH" during installation.
+    pause
+    exit /b 1
+)"""
 
 
 def crlf(text: str) -> str:
@@ -86,34 +115,42 @@ def start_bat(w):
     extra_title = " [Dual Folder Mode]" if is_oru else ""
     extra_banner = " (Dual System - 2 Folders)" if is_oru else ""
     return f"""@echo off
+setlocal
 title EFL IDP - {w['name']} Bat Server ({w['terminal_id']}){extra_title}
 cd /d "%~dp0"
 
 echo.
 echo ============================================================
-echo   EFL Global IDP - Warehouse Bat Server v1.5.0
+echo   EFL Global IDP - Warehouse Bat Server v{WATCHER_VERSION}
 echo   Page {w['page']:02d}: {w['display_name']}{extra_banner}
 echo   Terminal ID: {w['terminal_id']}
-echo   Mode: 24/7 Auto-Restart (DO NOT CLOSE THIS WINDOW)
+echo   Mode: 24/7 Auto-Restart - DO NOT CLOSE THIS WINDOW
 echo ============================================================
 echo.
 
-set "PY=python"
-where python >nul 2>nul || set "PY=py"
-%PY% --version >nul 2>nul
+{FIND_PYTHON}
+echo [Bat] Using Python:
+%PY% --version
+
+REM ---- Check / install dependencies (output is shown so errors are visible) ----
+%PY% -c "import requests, watchdog" >nul 2>nul
 if errorlevel 1 (
-    echo [ERROR] Python is not installed or not found on PATH.
-    echo         Install Python from https://www.python.org/downloads/
-    echo         and tick "Add python.exe to PATH" during installation.
+    echo [Bat] Installing required packages: requests, watchdog ...
+    %PY% -m pip install --user requests watchdog
+)
+%PY% -c "import requests, watchdog" >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Could not install requests / watchdog.
+    echo         Check the internet connection on this PC, then run INSTALL.bat.
     pause
     exit /b 1
 )
 
-REM Verify dependencies exist, install if missing
-%PY% -c "import requests, watchdog" >nul 2>nul
-if errorlevel 1 (
-    echo [Bat] Installing required dependencies (requests, watchdog)...
-    %PY% -m pip install requests watchdog >nul 2>nul
+if not exist "%~dp0scanner_watcher.py" (
+    echo [ERROR] scanner_watcher.py is missing from %~dp0
+    pause
+    exit /b 1
 )
 
 :RESTART_LOOP
@@ -121,9 +158,10 @@ echo.
 echo [Bat] Starting scanner_watcher.py ...
 echo.
 %PY% "%~dp0scanner_watcher.py"
+set "RC=%ERRORLEVEL%"
 
 REM Exit code 0 = clean Ctrl+C shutdown. Stop the loop.
-if %ERRORLEVEL% EQU 0 (
+if "%RC%"=="0" (
     echo.
     echo [Bat] Watcher stopped cleanly. Closing.
     goto :EOF
@@ -132,11 +170,59 @@ if %ERRORLEVEL% EQU 0 (
 REM Non-zero exit = crash. Auto-restart after 5 seconds.
 echo.
 echo ============================================================
-echo   [Bat] Watcher exited unexpectedly (code: %ERRORLEVEL%).
+echo   [Bat] Watcher exited unexpectedly - code %RC%.
 echo   Restarting in 5 seconds... Press Ctrl+C to cancel.
 echo ============================================================
 timeout /t 5 /nobreak >nul
 goto RESTART_LOOP
+"""
+
+
+def diagnose_bat(w):
+    return f"""@echo off
+setlocal
+title EFL IDP - {w['name']} Diagnose ({w['terminal_id']})
+cd /d "%~dp0"
+set "OUT=%~dp0diagnose_report.txt"
+echo Running checks... results also saved to diagnose_report.txt
+(
+echo ===== EFL IDP {w['name']} diagnose  %DATE% %TIME% =====
+echo.
+echo --- Python candidates ---
+for %%P in ("py -3" "python" "python3") do (
+  echo [%%~P]
+  %%~P --version 2>&1
+  %%~P -c "import requests, watchdog; print('requests+watchdog OK')" 2>&1
+)
+echo.
+echo --- Is a watcher already running? ---
+tasklist /v /fi "imagename eq python.exe" 2>&1
+tasklist /v /fi "imagename eq py.exe" 2>&1
+echo.
+echo --- config.txt ---
+type config.txt
+echo.
+echo --- PDFs waiting ---
+for /d %%D in (scanner_input*) do (
+  echo %%D:
+  dir /b "%%D\\*.pdf" 2>&1
+)
+echo scanner_pending:
+dir /b scanner_pending\\*.pdf 2>&1
+echo scanner_failed:
+dir /b scanner_failed\\*.pdf 2>&1
+echo.
+echo --- Server ping ---
+powershell -NoProfile -Command "$u=(Get-Content config.txt | Where-Object {{ $_ -match '^\\s*SERVER_URL\\s*=' }} | Select-Object -First 1); if ($u) {{ $u=($u -split '=',2)[1].Trim().TrimEnd('/') }} else {{ $u='{SERVER_URL}' }}; Write-Output $u; try {{ (Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 ($u + '/api/v1/ping')).Content }} catch {{ Write-Output ('PING FAILED: ' + $_.Exception.Message) }}"
+for %%P in ("py -3" "python") do %%~P -c "import requests;r=requests.get('{SERVER_URL}/api/v1/ping',timeout=15);print('python requests:',r.status_code,r.text)" 2>&1
+echo.
+echo --- Last 40 log lines ---
+if exist scanner_log.txt (powershell -NoProfile -Command "Get-Content -Tail 40 scanner_log.txt") else (echo no scanner_log.txt yet)
+) > "%OUT%" 2>&1
+type "%OUT%"
+echo.
+echo Send diagnose_report.txt to the IDP team if the problem is not obvious.
+pause
 """
 
 
@@ -147,9 +233,11 @@ def install_bat(w):
 if not exist "scanner_input_2" mkdir scanner_input_2
 if not exist "scanner_input" mkdir scanner_input
 if not exist "scanner_pending" mkdir scanner_pending
-if not exist "scanner_uploaded" mkdir scanner_uploaded""" if is_oru else """if not exist "scanner_input" mkdir scanner_input
+if not exist "scanner_uploaded" mkdir scanner_uploaded
+if not exist "scanner_failed" mkdir scanner_failed""" if is_oru else """if not exist "scanner_input" mkdir scanner_input
 if not exist "scanner_pending" mkdir scanner_pending
-if not exist "scanner_uploaded" mkdir scanner_uploaded"""
+if not exist "scanner_uploaded" mkdir scanner_uploaded
+if not exist "scanner_failed" mkdir scanner_failed"""
 
     next_instructions = """echo DUAL FOLDER SETUP:
 echo   1) scanner_input_1
@@ -176,18 +264,9 @@ echo   EFL Global IDP - Bat Server Setup{dual_note}
 echo   Warehouse: {w['display_name']} ({w['terminal_id']})
 echo ============================================================
 echo.
-set "PY=python"
-where python >nul 2>nul || set "PY=py"
-%PY% --version >nul 2>nul
-if errorlevel 1 (
-    echo [ERROR] Python is not installed or not on PATH.
-    echo         Install Python 3.10+ from https://www.python.org/downloads/
-    echo         and tick "Add python.exe to PATH" during installation.
-    pause
-    exit /b 1
-)
+{FIND_PYTHON}
 echo Installing required packages...
-%PY% -m pip install --upgrade requests watchdog
+%PY% -m pip install --user --upgrade requests watchdog
 echo.
 echo Creating scanner folders...
 {mkdir_lines}
@@ -344,13 +423,14 @@ def main():
         (pkg / "INSTALL.bat").write_bytes(crlf(install_bat(w)).encode("ascii"))
         (pkg / "ENABLE_AUTO_START.bat").write_bytes(crlf(enable_auto_start_bat(w)).encode("ascii"))
         (pkg / "DISABLE_AUTO_START.bat").write_bytes(crlf(disable_auto_start_bat(w)).encode("ascii"))
+        (pkg / "DIAGNOSE.bat").write_bytes(crlf(diagnose_bat(w)).encode("ascii"))
         (pkg / "README.md").write_bytes(crlf(readme(w)).encode("utf-8"))
 
         # Pre-create scanner directories inside the package
         if w["slug"] == "orugodawatta":
-            subfolders = ["scanner_input_1", "scanner_input_2", "scanner_pending", "scanner_uploaded"]
+            subfolders = ["scanner_input_1", "scanner_input_2", "scanner_pending", "scanner_uploaded", "scanner_failed"]
         else:
-            subfolders = ["scanner_input", "scanner_pending", "scanner_uploaded"]
+            subfolders = ["scanner_input", "scanner_pending", "scanner_uploaded", "scanner_failed"]
 
         for sf in subfolders:
             sf_dir = pkg / sf

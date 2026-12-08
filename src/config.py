@@ -60,7 +60,7 @@ class Settings(BaseSettings):
     # Secret key in the driver link (/driver?k=...).  Empty -> generated once and
     # stored in DRIVER_POD_DIR/.driver_link_key (admin can regenerate it).
     DRIVER_LINK_KEY: str = os.getenv("DRIVER_LINK_KEY", "")
-    # Public address used when showing the driver link, e.g. https://130.61.243.161.sslip.io
+    # Public address used when showing the driver link, e.g. https://idp.efl3plofc.com
     # (Safari only opens domain links over HTTPS). Empty = use the address the admin opened.
     PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "")
     DRIVER_MAX_FILES: int = int(os.getenv("DRIVER_MAX_FILES", "20"))

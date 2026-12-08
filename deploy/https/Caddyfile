@@ -1,0 +1,15 @@
+# HTTPS front door for the EFL IDP server.
+# Caddy gets a free Let's Encrypt certificate for this name and renews it automatically.
+# Traffic is passed to the app that already runs on port 8003 (unchanged).
+130.61.243.161.sslip.io {
+	encode gzip
+	request_body {
+		max_size 400MB
+	}
+	reverse_proxy 127.0.0.1:8003 {
+		transport http {
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+}

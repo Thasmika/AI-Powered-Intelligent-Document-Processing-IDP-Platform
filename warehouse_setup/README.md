@@ -31,14 +31,14 @@ warehouse_setup/
 ### Step 5: Test it
 - Double-click `START_SCANNER.bat`
 - Scan a document
-- Check the dashboard: http://130.61.243.161:8003
+- Check the dashboard: https://idp.efl3plofc.com
 
 ## Daily Usage (Manager's Workflow)
 
 1. **Turn on the PC** → `START_SCANNER.bat` runs (if set to auto-start)
 2. **Scan documents** with Kodak scanner as normal
 3. **That's it!** — PDFs upload automatically to the cloud
-4. **View results** at http://130.61.243.161:8003
+4. **View results** at https://idp.efl3plofc.com
 
 ## Auto-Start on Boot (Optional)
 

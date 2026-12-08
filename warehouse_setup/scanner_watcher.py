@@ -39,7 +39,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # CONFIGURATION
 # -----------------------------------------------------------------------
 
-DEFAULT_SERVER_URL = "http://130.61.243.161:8003"
+DEFAULT_SERVER_URL = "https://idp.efl3plofc.com"
 
 # Staging folders that must NEVER be watched (watching these causes upload loops)
 _STAGING_FOLDER_NAMES = {

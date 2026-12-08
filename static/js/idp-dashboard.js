@@ -1794,14 +1794,30 @@ function updateProfilePicture(input) {
 }
 
 /* ===================================================================== realtime + init */
+// Live updates come over the WebSocket. If the proxy blocks it (e.g. Apache without
+// mod_proxy_wstunnel), fall back to a light refresh every 10 s and retry the socket every 60 s.
+let wsLive = false;
+let wsFails = 0;
 function connectWebSocket() {
+    let ws;
     try {
-        const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API_BASE}/ws`);
-        ws.onmessage = ev => {
-            try { if (JSON.parse(ev.data).type === 'DOCUMENT_PROCESSED') { refreshActiveView(true); refreshNavCounts(); } } catch (e) { /* ignore */ }
-        };
-        ws.onclose = () => setTimeout(connectWebSocket, 5000);
-    } catch (e) { /* websockets unavailable */ }
+        ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API_BASE}/ws`);
+    } catch (e) { wsLive = false; return; }
+    ws.onopen = () => { wsLive = true; wsFails = 0; };
+    ws.onmessage = ev => {
+        try { if (JSON.parse(ev.data).type === 'DOCUMENT_PROCESSED') { refreshActiveView(true); refreshNavCounts(); } } catch (e) { /* ignore */ }
+    };
+    ws.onclose = () => {
+        wsLive = false;
+        wsFails++;
+        setTimeout(connectWebSocket, wsFails >= 3 ? 60000 : 5000);
+    };
+}
+
+function fallbackRefresh() {
+    if (wsLive || document.hidden) return;
+    refreshActiveView(true);
+    refreshNavCounts();
 }
 
 function syncUserProfileUI() {
@@ -1876,6 +1892,7 @@ async function init() {
     startHeroCarousel();
     tickClock(); setInterval(tickClock, 30000);
     setInterval(autoPollIngestion, 30000);   // auto-scan + refresh every 30 s
+    setInterval(fallbackRefresh, 10000);     // refresh every 10 s while the WebSocket is down
 }
 
 init();

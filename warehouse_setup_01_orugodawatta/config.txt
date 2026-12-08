@@ -1,0 +1,40 @@
+# ==============================================================
+#  EFL Global IDP - Warehouse Bat Server Configuration
+#  Warehouse 01: Orugodawatta Logistics Hub  (WH-01-ORU)
+# ==============================================================
+
+# Warehouse identity - DO NOT CHANGE
+# (this decides which dashboard page the scanned documents appear on)
+WAREHOUSE_NAME=Orugodawatta
+
+# Cloud IDP server address
+SERVER_URL=https://idp.efl3plofc.com
+
+# ---------------------------------------------------------------
+# SCANNER OUTPUT FOLDER(S) TO WATCH — IMPORTANT
+# ---------------------------------------------------------------
+# Set WATCH_DIR to the REAL folder where the Kodak scanner saves PDFs.
+# This is usually a path configured inside the Kodak/PaperStream software.
+#
+# IMPORTANT: Do NOT use the internal folders below as WATCH_DIR:
+#   - scanner_input_1   (these are default placeholders only)
+#   - scanner_input_2
+#   - scanner_pending   (this is the upload queue — never watch it)
+#   - scanner_uploaded  (this is the backup archive — never watch it)
+#
+# Examples for external Kodak scanner output paths:
+#   WATCH_DIR=C:\KodakScans\Output
+#   WATCH_DIR=D:\Scanner\EFL_Output
+#   WATCH_DIR=\\ScanServer\SharedScans\Orugodawatta
+#
+# If you have 2 physical scanners pointing to 2 different folders,
+# add both lines:
+#   WATCH_DIR=C:\KodakScans\Scanner1
+#   WATCH_DIR=C:\KodakScans\Scanner2
+#
+# If you are UNSURE where the scanner saves files, check the Kodak
+# PaperStream Capture / IP software settings on this PC.
+#
+# Current setting (update these to real scanner paths if needed):
+WATCH_DIR=scanner_input_1
+WATCH_DIR=scanner_input_2
